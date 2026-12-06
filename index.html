@@ -404,6 +404,16 @@
         margin-top: 6px;
         font-size: 13px;
       }
+      .sold-out {
+        margin-top: 12px;
+        padding: 9px 10px;
+        border: 1px solid #a84b42;
+        color: #a84b42;
+        text-align: center;
+        font-size: 11px;
+        letter-spacing: 0.12em;
+        text-transform: uppercase;
+      }
       .total {
         display: flex;
         justify-content: space-between;
@@ -882,7 +892,7 @@
           a
             .map(
               (x, i) =>
-                `<article class="card" onclick="openProduct(${P.indexOf(x)})"><div class="photo"><img loading="lazy" src="${x[3][0]}" alt="${x[0]}"></div>${x[4] ? `<div class="badge">${x[4]}</div>` : ""}<div class="body"><div class="cat">${x[1]}</div><h3>${x[0]}</h3><div class="price">${money(x[2])}</div><div class="note">Dostępne: ${x[9]} szt.</div><button class="add" ${x[9] < 1 ? "disabled" : ""} onclick="event.stopPropagation();openProduct(${P.indexOf(x)})">${x[9] < 1 ? "Brak w magazynie" : "Wybierz rozmiar i kolor"}</button></div></article>`,
+                `<article class="card" onclick="openProduct(${P.indexOf(x)})"><div class="photo"><img loading="lazy" src="${x[3][0]}" alt="${x[0]}"></div>${x[4] ? `<div class="badge">${x[4]}</div>` : ""}<div class="body"><div class="cat">${x[1]}</div><h3>${x[0]}</h3><div class="price">${money(x[2])}</div>${x[9] < 1 ? `<div class="sold-out">Wyprzedane</div>` : `<div class="note">Dostępne: ${x[9]} szt.</div><button class="add" onclick="event.stopPropagation();openProduct(${P.indexOf(x)})">Wybierz rozmiar i kolor</button>`}</div></article>`,
             )
             .join("") ||
           '<div style="grid-column:1/-1;text-align:center;padding:60px">Nie znaleziono produktów.</div>';
@@ -1029,7 +1039,7 @@
             ? x[3]
             : [""];
         selectedImageIndex = Math.min(selectedImageIndex, Math.max(images.length - 1, 0));
-        $("productDetail").innerHTML = `<div class="product-detail"><div><div class="gallery-stage"><img class="detail-main" id="detailImage" src="${images[selectedImageIndex]}" alt="${x[0]}"><button class="gallery-nav prev" type="button" aria-label="Poprzednie zdjęcie" onclick="moveProductImage(-1)" ${images.length < 2 ? "disabled" : ""}>‹</button><button class="gallery-nav next" type="button" aria-label="Następne zdjęcie" onclick="moveProductImage(1)" ${images.length < 2 ? "disabled" : ""}>›</button><span class="gallery-count">${selectedImageIndex + 1} / ${images.length}</span></div><div class="thumbs">${images.map((image, i) => `<button type="button" class="${i === selectedImageIndex ? "active" : ""}" onclick="selectProductImage(${i})"><img src="${image}" alt="Zdjęcie ${i + 1}"></button>`).join("")}</div></div><div><div class="eyebrow">${x[1]}</div><h2>${x[0]}</h2><div class="price">${money(x[2])}</div><div class="note">Dostępne: ${x[9]} szt.</div><div class="choice-title">Rozmiar</div><div class="choices">${sizes.map((size, i) => `<button class="choice size-choice${i === 0 ? " selected" : ""}" data-value="${size}" onclick="selectChoice(this, '.size-choice')">${size}</button>`).join("")}</div><div class="choice-title">Kolor</div><div class="choices">${colors.map((color, i) => `<button class="choice color-choice${i === selectedColorIndex ? " selected" : ""}" data-index="${i}" data-value="${color}" onclick="selectChoice(this, '.color-choice')">${color}</button>`).join("")}</div><button class="cta" ${x[9] < 1 ? "disabled" : ""} onclick="addSelectedProduct()">${x[9] < 1 ? "Brak w magazynie" : "Dodaj do koszyka"}</button></div></div>`;
+        $("productDetail").innerHTML = `<div class="product-detail"><div><div class="gallery-stage"><img class="detail-main" id="detailImage" src="${images[selectedImageIndex]}" alt="${x[0]}"><button class="gallery-nav prev" type="button" aria-label="Poprzednie zdjęcie" onclick="moveProductImage(-1)" ${images.length < 2 ? "disabled" : ""}>‹</button><button class="gallery-nav next" type="button" aria-label="Następne zdjęcie" onclick="moveProductImage(1)" ${images.length < 2 ? "disabled" : ""}>›</button><span class="gallery-count">${selectedImageIndex + 1} / ${images.length}</span></div><div class="thumbs">${images.map((image, i) => `<button type="button" class="${i === selectedImageIndex ? "active" : ""}" onclick="selectProductImage(${i})"><img src="${image}" alt="Zdjęcie ${i + 1}"></button>`).join("")}</div></div><div><div class="eyebrow">${x[1]}</div><h2>${x[0]}</h2><div class="price">${money(x[2])}</div>${x[9] < 1 ? `<div class="sold-out">Wyprzedane</div>` : `<div class="note">Dostępne: ${x[9]} szt.</div>`}<div class="choice-title">Rozmiar</div><div class="choices">${sizes.map((size, i) => `<button class="choice size-choice${i === 0 ? " selected" : ""}" data-value="${size}" onclick="selectChoice(this, '.size-choice')">${size}</button>`).join("")}</div><div class="choice-title">Kolor</div><div class="choices">${colors.map((color, i) => `<button class="choice color-choice${i === selectedColorIndex ? " selected" : ""}" data-index="${i}" data-value="${color}" onclick="selectChoice(this, '.color-choice')">${color}</button>`).join("")}</div><button class="cta" ${x[9] < 1 ? "disabled" : ""} onclick="addSelectedProduct()">${x[9] < 1 ? "Wyprzedane" : "Dodaj do koszyka"}</button></div></div>`;
         const stage = document.querySelector(".gallery-stage");
         if (stage && images.length > 1) {
           let startX = 0;
