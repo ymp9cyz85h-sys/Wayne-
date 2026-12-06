@@ -907,15 +907,31 @@
           <button class="close" id="loginClose">×</button>
         </div>
         <p class="note">
-          Zaloguj się kontem właściciela utworzonym w Firebase Authentication.
+          Zaloguj się na swoje konto klienta albo utwórz nowe konto, aby zachować koszyk.
         </p>
         <form id="loginForm">
-          <input id="loginName" type="email" placeholder="E-mail właściciela" required /><input
+          <input id="loginName" type="email" placeholder="E-mail" required /><input
             id="loginPass"
             type="password"
             placeholder="Hasło"
             required
-          /><button class="cta" type="submit">Zaloguj</button>
+          /><button class="cta" type="submit">Zaloguj się</button>
+        </form>
+        <div class="eyebrow" style="margin: 20px 0 10px">Nowe konto</div>
+        <form id="registerForm">
+          <input id="registerEmail" type="email" placeholder="E-mail" required /><input
+            id="registerPass"
+            type="password"
+            placeholder="Hasło — minimum 6 znaków"
+            minlength="6"
+            required
+          /><input
+            id="registerPassConfirm"
+            type="password"
+            placeholder="Powtórz hasło"
+            minlength="6"
+            required
+          /><button class="cta" type="submit">Utwórz konto</button>
         </form>
         <p class="note" id="loginStatus"></p>
       </div>
@@ -1247,6 +1263,8 @@
       function save() {
         writeCart();
         update();
+        if (firebaseUser && window.wayneSaveCart)
+          window.wayneSaveCart(cart).catch(() => {});
       }
       function update() {
         let c = {};
@@ -1336,11 +1354,36 @@
         document.getElementById("loginModal").classList.add("open");
       }
       let firebaseUser = null;
+      let cartOwnerUid = null;
+      let cartSyncToken = 0;
+      const isOwnerUser = (user = firebaseUser) =>
+        Boolean(user?.email && user.email.toLowerCase() === "admin@wayne.pl");
+      function syncCartForUser(user) {
+        const token = ++cartSyncToken;
+        const guestCart = cartOwnerUid ? [] : cart.slice();
+        cartOwnerUid = user?.uid || null;
+        if (!user || !window.wayneLoadCart) return Promise.resolve();
+        return window.wayneLoadCart().then((savedCart) => {
+          if (token !== cartSyncToken) return;
+          cart = savedCart.length ? savedCart : guestCart;
+          if (!savedCart.length && guestCart.length && window.wayneSaveCart)
+            return window.wayneSaveCart(cart).then(() => {
+              writeCart();
+              update();
+            });
+          writeCart();
+          update();
+        }).catch(() => {
+          if (token === cartSyncToken) update();
+        });
+      }
       function updateOwnerUi() {
         const loggedIn = Boolean(firebaseUser);
-        loginButton.textContent = loggedIn ? "Panel właściciela" : "Zaloguj się";
+        loginButton.textContent = loggedIn
+          ? (isOwnerUser() ? "Panel właściciela" : "Moje konto")
+          : "Zaloguj się";
         logoutButton.hidden = !loggedIn;
-        if (loggedIn) ownerPanel.classList.add("open");
+        if (loggedIn && isOwnerUser()) ownerPanel.classList.add("open");
         else ownerPanel.classList.remove("open");
       }
       cart = readCart();
@@ -1471,18 +1514,47 @@
         try {
           await window.wayneAuthReady;
           await window.wayneLogin($("loginName").value.trim(), $("loginPass").value);
-          $("loginStatus").textContent = "Zalogowano. Otwieram panel właściciela.";
-          loginModal.classList.remove("open");
-          ownerPanel.scrollIntoView({ behavior: "smooth" });
+          if (isOwnerUser()) {
+            $("loginStatus").textContent = "Zalogowano. Otwieram panel właściciela.";
+            loginModal.classList.remove("open");
+            ownerPanel.scrollIntoView({ behavior: "smooth" });
+          } else {
+            $("loginStatus").textContent = "Zalogowano. Twój koszyk został wczytany.";
+            loginModal.classList.remove("open");
+          }
         } catch (error) {
           $("loginStatus").textContent =
             error.message || "Nieprawidłowy e-mail lub hasło.";
         }
       });
+      $("registerForm").addEventListener("submit", async (e) => {
+        e.preventDefault();
+        const email = $("registerEmail").value.trim();
+        const password = $("registerPass").value;
+        if (password !== $("registerPassConfirm").value) {
+          $("loginStatus").textContent = "Hasła muszą być takie same.";
+          return;
+        }
+        $("loginStatus").textContent = "Tworzenie konta…";
+        try {
+          await window.wayneAuthReady;
+          await window.wayneRegister(email, password);
+          $("loginStatus").textContent = "Konto utworzone. Twój koszyk został zapisany.";
+          loginModal.classList.remove("open");
+          e.target.reset();
+        } catch (error) {
+          $("loginStatus").textContent =
+            error.message || "Nie udało się utworzyć konta. Sprawdź e-mail i hasło.";
+        }
+      });
       logoutButton.addEventListener("click", async () => {
         await window.wayneAuthReady;
         await window.wayneLogout();
-        $("productStatus").textContent = "Wylogowano z panelu właściciela.";
+        cartSyncToken++;
+        cartOwnerUid = null;
+        cart = [];
+        try { window.localStorage.removeItem("wayne-cart"); } catch (e) {}
+        update();
       });
       cancelEdit.addEventListener("click", () => {
         resetProductForm();
@@ -1533,8 +1605,7 @@
           await window.wayneFirebaseReady;
           const orderNumber = await window.wayneCreateOrder({ customer, items, total, stockChanges });
           cart = [];
-          writeCart();
-          update();
+          save();
           event.target.reset();
           status.textContent = `Zamówienie ${orderNumber} zapisane. Skontaktujemy się z Tobą w sprawie płatności i wysyłki.`;
         } catch (error) {
@@ -1646,11 +1717,13 @@
       import {
         getAuth,
         onAuthStateChanged,
+        createUserWithEmailAndPassword,
         signInWithEmailAndPassword,
         signOut,
       } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-auth.js";
       import {
         getDatabase,
+        get,
         onValue,
         ref,
         push,
@@ -1695,10 +1768,10 @@
           );
         };
         window.wayneAuthReady = new Promise((resolve) => {
-          onAuthStateChanged(auth, (user) => {
+          onAuthStateChanged(auth, async (user) => {
             firebaseUser = user;
             updateOwnerUi();
-            if (user) listenToOrders();
+            if (user && isOwnerUser(user)) listenToOrders();
             else {
               if (ordersUnsubscribe) ordersUnsubscribe();
               ordersUnsubscribe = null;
@@ -1706,12 +1779,26 @@
               orders = [];
               renderAdminOrders();
             }
+            await syncCartForUser(user);
             resolve(user);
           });
         });
         window.wayneLogin = (email, password) =>
           signInWithEmailAndPassword(auth, email, password);
+        window.wayneRegister = (email, password) =>
+          createUserWithEmailAndPassword(auth, email, password);
         window.wayneLogout = () => signOut(auth);
+        window.wayneLoadCart = async () => {
+          const user = auth.currentUser;
+          if (!user) return [];
+          const snapshot = await get(ref(database, `carts/${user.uid}`));
+          const value = snapshot.val();
+          return Array.isArray(value) ? value : [];
+        };
+        window.wayneSaveCart = async (value) => {
+          const user = auth.currentUser;
+          if (user) await set(ref(database, `carts/${user.uid}`), value);
+        };
         window.wayneSaveProduct = async (product) => {
           const productRef = push(ref(database, "products"));
           await set(productRef, {
