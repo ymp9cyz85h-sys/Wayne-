@@ -405,10 +405,6 @@
         background: var(--o);
         margin: 0;
       }
-      .checkout:disabled {
-        opacity: 0.55;
-        cursor: not-allowed;
-      }
       .note {
         font-size: 12px;
         line-height: 1.6;
@@ -542,6 +538,35 @@
         color: #a84b42;
         padding: 9px 13px;
       }
+      .admin-orders {
+        border-top: 1px solid var(--l);
+        margin-top: 28px;
+        padding-top: 22px;
+      }
+      .order-card {
+        border: 1px solid var(--l);
+        padding: 16px;
+        margin-top: 12px;
+        background: #fff;
+      }
+      .order-head {
+        display: flex;
+        justify-content: space-between;
+        gap: 12px;
+        align-items: flex-start;
+      }
+      .order-head strong { display: block; margin-bottom: 5px; }
+      .order-status {
+        border: 1px solid var(--l);
+        padding: 8px;
+        background: #fff;
+      }
+      .order-items {
+        border-top: 1px solid var(--l);
+        margin-top: 12px;
+        padding-top: 10px;
+      }
+      .order-items p { margin: 5px 0; font-size: 13px; }
       @media (max-width: 600px) {
         .owner-panel form {
           grid-template-columns: 1fr;
@@ -713,6 +738,11 @@
         <h3>Wszystkie ubrania</h3>
         <div id="adminProducts"><p class="note">Ładowanie produktów z Firebase…</p></div>
       </div>
+      <div class="admin-orders">
+        <div class="eyebrow">Sprzedaż</div>
+        <h3>Zamówienia klientów</h3>
+        <div id="adminOrders"><p class="note">Ładowanie zamówień z Firebase…</p></div>
+      </div>
     </section>
     <footer class="footer" id="kontakt">
       <div>
@@ -739,12 +769,11 @@
       <div class="total">
         <span>Suma</span><strong id="sum">0,00 zł</strong>
       </div>
-      <button class="checkout" type="button" disabled>
-        Płatności online — wkrótce
+      <button class="checkout" id="checkoutBtn" type="button">
+        Złóż zamówienie
       </button>
       <p class="note">
-        Koszyk zapisuje się lokalnie w tej przeglądarce. Produkty właściciela
-        są przechowywane w Firebase Realtime Database.
+        Zamówienie zostanie zapisane w Firebase. Płatność i wysyłkę ustalisz po kontakcie ze sklepem.
       </p>
     </aside>
     <div class="modal" id="productModal">
@@ -776,11 +805,32 @@
         <p class="note" id="loginStatus"></p>
       </div>
     </div>
+    <div class="modal" id="orderModal">
+      <div class="modalbox">
+        <div style="display: flex; justify-content: space-between">
+          <h2>Zamówienie</h2>
+          <button class="close" id="orderClose" type="button">×</button>
+        </div>
+        <p class="note">Podaj dane kontaktowe i adres dostawy. Po zapisaniu skontaktujemy się w sprawie płatności i wysyłki.</p>
+        <form id="orderForm">
+          <input id="orderName" placeholder="Imię i nazwisko" required />
+          <input id="orderEmail" type="email" placeholder="E-mail" required />
+          <input id="orderPhone" type="tel" placeholder="Telefon" required />
+          <input id="orderAddress" placeholder="Ulica i numer domu/mieszkania" required />
+          <input id="orderPostal" placeholder="Kod pocztowy" required />
+          <input id="orderCity" placeholder="Miasto" required />
+          <textarea id="orderNote" placeholder="Uwagi do zamówienia (opcjonalnie)" rows="3"></textarea>
+          <button class="cta" type="submit">Zapisz i złóż zamówienie</button>
+        </form>
+        <p class="note" id="orderStatus"></p>
+      </div>
+    </div>
     <div class="toast" id="toast">Dodano do koszyka</div>
     <script>
       let P = [];
       let f = "Wszystkie",
         cart = [],
+        orders = [],
         editingProductKey = null,
         editingProductImages = null,
         selectedUploadFiles1 = [],
@@ -811,6 +861,7 @@
           .querySelectorAll(".filter")
           .forEach((b) => b.classList.toggle("active", b.dataset.f === f));
         renderAdminProducts();
+        renderAdminOrders();
         update();
       }
       function renderAdminProducts() {
@@ -822,6 +873,38 @@
                 `<div class="admin-product-row"><img src="${x[3][0]}" alt=""><div><strong>${x[0]}</strong><span class="note">${x[1]} · ${money(x[2])}</span></div><button class="admin-edit" type="button" onclick="startEditProduct(${i})">Edytuj</button><button class="admin-delete" type="button" onclick="deleteProduct(${i})">Usuń</button></div>`,
             ).join("")
           : '<p class="note">Brak produktów w Firebase.</p>';
+      }
+      function escapeHtml(value) {
+        return String(value ?? "").replace(/[&<>'"]/g, (character) => ({
+          "&": "&amp;",
+          "<": "&lt;",
+          ">": "&gt;",
+          "'": "&#39;",
+          '"': "&quot;",
+        }[character]));
+      }
+      function renderAdminOrders() {
+        const list = $("adminOrders");
+        if (!list) return;
+        if (!orders.length) {
+          list.innerHTML = '<p class="note">Brak zamówień.</p>';
+          return;
+        }
+        list.innerHTML = orders.map((order) => {
+          const date = order.createdAt
+            ? new Date(order.createdAt).toLocaleString("pl-PL")
+            : "brak daty";
+          const items = Array.isArray(order.items) ? order.items : [];
+          return `<article class="order-card"><div class="order-head"><div><strong>Zamówienie #${escapeHtml(order.key)}</strong><span class="note">${escapeHtml(date)} · ${escapeHtml(order.customer?.name)}</span></div><select class="order-status" onchange="updateOrderStatus('${escapeHtml(order.key)}', this.value)"><option ${order.status === "Nowe" ? "selected" : ""}>Nowe</option><option ${order.status === "W realizacji" ? "selected" : ""}>W realizacji</option><option ${order.status === "Wysłane" ? "selected" : ""}>Wysłane</option><option ${order.status === "Zakończone" ? "selected" : ""}>Zakończone</option><option ${order.status === "Anulowane" ? "selected" : ""}>Anulowane</option></select></div><p class="note">${escapeHtml(order.customer?.email)} · ${escapeHtml(order.customer?.phone)}<br>${escapeHtml(order.customer?.address)}, ${escapeHtml(order.customer?.postal)} ${escapeHtml(order.customer?.city)}${order.customer?.note ? `<br>Uwagi: ${escapeHtml(order.customer.note)}` : ""}</p><div class="order-items">${items.map((item) => `<p>${escapeHtml(item.name)} · ${escapeHtml(item.size)} · ${escapeHtml(item.color)} × ${Number(item.quantity) || 0} — ${money(Number(item.unitPrice) * Number(item.quantity))}</p>`).join("")}<strong>Suma: ${money(Number(order.total) || 0)}</strong></div></article>`;
+        }).join("");
+      }
+      async function updateOrderStatus(key, status) {
+        try {
+          await window.wayneFirebaseReady;
+          await window.wayneUpdateOrderStatus(key, status);
+        } catch (error) {
+          $("productStatus").textContent = error.message || "Nie udało się zmienić statusu zamówienia.";
+        }
       }
       function startEditProduct(i) {
         const x = P[i];
@@ -1030,6 +1113,20 @@
       function openCart() {
         document.getElementById("drawer").classList.add("open");
       }
+      function openOrderForm() {
+        if (!cart.length) {
+          toast.textContent = "Koszyk jest pusty";
+          toast.classList.add("show");
+          setTimeout(() => {
+            toast.classList.remove("show");
+            toast.textContent = "Dodano do koszyka";
+          }, 1800);
+          return;
+        }
+        drawerBox.classList.remove("open");
+        orderModal.classList.add("open");
+        $("orderName").focus();
+      }
       function openLogin() {
         document.getElementById("loginModal").classList.add("open");
       }
@@ -1056,7 +1153,10 @@
         productSubmit = $("productSubmit"),
         cancelEdit = $("cancelEdit"),
         loginModal = $("loginModal"),
-        loginClose = $("loginClose");
+        loginClose = $("loginClose"),
+        orderModal = $("orderModal"),
+        orderClose = $("orderClose"),
+        checkoutButton = $("checkoutBtn");
       function renderUploadLists() {
         const labels = [
           ["productImages1List", selectedUploadFiles1],
@@ -1101,6 +1201,11 @@
       closeButton.addEventListener("click", () =>
         drawerBox.classList.remove("open"),
       );
+      checkoutButton.addEventListener("click", openOrderForm);
+      orderClose.addEventListener("click", () => orderModal.classList.remove("open"));
+      orderModal.addEventListener("click", (event) => {
+        if (event.target === orderModal) orderModal.classList.remove("open");
+      });
       productClose.addEventListener("click", () =>
         productModal.classList.remove("open"),
       );
@@ -1139,6 +1244,52 @@
       cancelEdit.addEventListener("click", () => {
         resetProductForm();
         $("productStatus").textContent = "Edycja anulowana.";
+      });
+      $("orderForm").addEventListener("submit", async (event) => {
+        event.preventDefault();
+        const status = $("orderStatus");
+        const grouped = {};
+        cart.forEach((item) => {
+          const product = P[item.i];
+          if (!product) return;
+          const key = `${item.i}|${item.size}|${item.color}`;
+          grouped[key] = grouped[key] || {
+            name: product[0],
+            size: item.size,
+            color: item.color,
+            image: item.image || productImageForColor(product, item.color),
+            unitPrice: Number(product[2]) || 0,
+            quantity: 0,
+          };
+          grouped[key].quantity += 1;
+        });
+        const items = Object.values(grouped);
+        const total = items.reduce((sum, item) => sum + item.unitPrice * item.quantity, 0);
+        if (!items.length) {
+          status.textContent = "Koszyk jest pusty.";
+          return;
+        }
+        const customer = {
+          name: $("orderName").value.trim(),
+          email: $("orderEmail").value.trim(),
+          phone: $("orderPhone").value.trim(),
+          address: $("orderAddress").value.trim(),
+          postal: $("orderPostal").value.trim(),
+          city: $("orderCity").value.trim(),
+          note: $("orderNote").value.trim(),
+        };
+        try {
+          status.textContent = "Zapisywanie zamówienia…";
+          await window.wayneFirebaseReady;
+          await window.wayneCreateOrder({ customer, items, total });
+          cart = [];
+          writeCart();
+          update();
+          event.target.reset();
+          status.textContent = "Zamówienie zapisane. Skontaktujemy się z Tobą w sprawie płatności i wysyłki.";
+        } catch (error) {
+          status.textContent = error.message || "Nie udało się zapisać zamówienia. Spróbuj ponownie.";
+        }
       });
       async function readImageFile(file) {
         if (!file || !file.type.startsWith("image/"))
@@ -1217,7 +1368,7 @@
             status.textContent = "Zmiany produktu zostały zapisane w Firebase.";
           } else {
             await window.wayneSaveProduct(product);
-            e.target.reset();
+            resetProductForm();
             status.textContent = "Produkt został zapisany w Firebase i pojawi się w katalogu.";
           }
         } catch (error) {
@@ -1263,10 +1414,37 @@
         const app = initializeApp(firebaseConfig);
         const auth = getAuth(app);
         const database = getDatabase(app);
+        let ordersListenerStarted = false;
+        let ordersUnsubscribe = null;
+        const listenToOrders = () => {
+          if (ordersListenerStarted) return;
+          ordersListenerStarted = true;
+          ordersUnsubscribe = onValue(
+            ref(database, "orders"),
+            (snapshot) => {
+              const data = snapshot.val() || {};
+              orders = Object.entries(data)
+                .map(([key, order]) => ({ key, ...order }))
+                .sort((a, b) => Number(b.createdAt || 0) - Number(a.createdAt || 0));
+              renderAdminOrders();
+            },
+            () => {
+              $("adminOrders").innerHTML = '<p class="note">Nie udało się pobrać zamówień. Sprawdź reguły Firebase.</p>';
+            },
+          );
+        };
         window.wayneAuthReady = new Promise((resolve) => {
           onAuthStateChanged(auth, (user) => {
             firebaseUser = user;
             updateOwnerUi();
+            if (user) listenToOrders();
+            else {
+              if (ordersUnsubscribe) ordersUnsubscribe();
+              ordersUnsubscribe = null;
+              ordersListenerStarted = false;
+              orders = [];
+              renderAdminOrders();
+            }
             resolve(user);
           });
         });
@@ -1302,6 +1480,22 @@
         };
         window.wayneDeleteProduct = async (key) => {
           await remove(ref(database, `products/${key}`));
+        };
+        window.wayneCreateOrder = async (order) => {
+          const orderRef = push(ref(database, "orders"));
+          await set(orderRef, {
+            customer: order.customer,
+            items: order.items,
+            total: order.total,
+            status: "Nowe",
+            createdAt: Date.now(),
+          });
+        };
+        window.wayneUpdateOrderStatus = async (key, status) => {
+          await update(ref(database, `orders/${key}`), {
+            status,
+            updatedAt: Date.now(),
+          });
         };
         onValue(
           ref(database, "products"),
