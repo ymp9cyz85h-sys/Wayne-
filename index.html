@@ -1883,7 +1883,13 @@
           return credential;
         };
         window.wayneLogout = () => signOut(auth);
-        const adminKey = (email) => encodeURIComponent(email.toLowerCase());
+        const adminKey = (email) => email.toLowerCase()
+          .replaceAll(".", "_")
+          .replaceAll("#", "_")
+          .replaceAll("$", "_")
+          .replaceAll("[", "_")
+          .replaceAll("]", "_")
+          .replaceAll("/", "_");
         window.wayneCheckAdmin = async (email) => {
           if (!email) return false;
           const snapshot = await get(ref(database, `admins/${adminKey(email)}`));
