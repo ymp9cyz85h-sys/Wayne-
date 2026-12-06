@@ -220,8 +220,9 @@
         color: #fff;
       }
       .product-box {
-        max-width: 820px;
-        max-height: 92vh;
+        width: min(1200px, 96vw);
+        max-width: 1200px;
+        max-height: 96vh;
         overflow: auto;
       }
       .product-detail {
@@ -234,7 +235,50 @@
         aspect-ratio: 0.82;
         object-fit: cover;
         background: #e4e2da;
+        cursor: zoom-in;
       }
+      .lightbox {
+        z-index: 30;
+        background: #10120fee;
+      }
+      .lightbox-content {
+        position: relative;
+        width: min(96vw, 1400px);
+        height: min(94vh, 900px);
+        display: grid;
+        place-items: center;
+      }
+      .lightbox-content img {
+        max-width: 90vw;
+        max-height: 88vh;
+        width: auto;
+        height: auto;
+        object-fit: contain;
+      }
+      .lightbox-close {
+        position: absolute;
+        top: 0;
+        right: 0;
+        border: 1px solid #ffffff66;
+        background: #20241fcc;
+        color: #fff;
+        font-size: 28px;
+        width: 44px;
+        height: 44px;
+      }
+      .lightbox-nav {
+        position: absolute;
+        top: 50%;
+        transform: translateY(-50%);
+        border: 1px solid #ffffff66;
+        background: #20241fcc;
+        color: #fff;
+        font-size: 34px;
+        width: 48px;
+        height: 54px;
+      }
+      .lightbox-nav.prev { left: 0; }
+      .lightbox-nav.next { right: 0; }
       .gallery-stage {
         position: relative;
         overflow: hidden;
@@ -848,6 +892,14 @@
         <div id="productDetail"></div>
       </div>
     </div>
+    <div class="modal lightbox" id="lightboxModal">
+      <div class="lightbox-content">
+        <button class="lightbox-close" id="lightboxClose" type="button">×</button>
+        <button class="lightbox-nav prev" id="lightboxPrev" type="button" aria-label="Poprzednie zdjęcie">‹</button>
+        <img id="lightboxImage" src="" alt="Duże zdjęcie produktu" />
+        <button class="lightbox-nav next" id="lightboxNext" type="button" aria-label="Następne zdjęcie">›</button>
+      </div>
+    </div>
     <div class="modal" id="loginModal">
       <div class="modalbox">
         <div style="display: flex; justify-content: space-between">
@@ -1065,7 +1117,7 @@
             : [""];
         selectedImageIndex = Math.min(selectedImageIndex, Math.max(images.length - 1, 0));
         const selectedColorStock = stockForColor(x, colors[selectedColorIndex]);
-        $("productDetail").innerHTML = `<div class="product-detail"><div><div class="gallery-stage"><img class="detail-main" id="detailImage" src="${images[selectedImageIndex]}" alt="${x[0]}"><button class="gallery-nav prev" type="button" aria-label="Poprzednie zdjęcie" onclick="moveProductImage(-1)" ${images.length < 2 ? "disabled" : ""}>‹</button><button class="gallery-nav next" type="button" aria-label="Następne zdjęcie" onclick="moveProductImage(1)" ${images.length < 2 ? "disabled" : ""}>›</button><span class="gallery-count">${selectedImageIndex + 1} / ${images.length}</span></div><div class="thumbs">${images.map((image, i) => `<button type="button" class="${i === selectedImageIndex ? "active" : ""}" onclick="selectProductImage(${i})"><img src="${image}" alt="Zdjęcie ${i + 1}"></button>`).join("")}</div></div><div><div class="eyebrow">${x[1]}</div><h2>${x[0]}</h2><div class="price">${money(x[2])}</div>${selectedColorStock < 1 ? `<div class="sold-out">Wyprzedane</div>` : `<div class="note">Dostępne dla tego koloru: ${selectedColorStock} szt.</div>`}<div class="choice-title">Rozmiar</div><div class="choices">${sizes.map((size, i) => `<button class="choice size-choice${i === 0 ? " selected" : ""}" data-value="${size}" onclick="selectChoice(this, '.size-choice')">${size}</button>`).join("")}</div><div class="choice-title">Kolor</div><div class="choices">${colors.map((color, i) => `<button class="choice color-choice${i === selectedColorIndex ? " selected" : ""}" data-index="${i}" data-value="${color}" onclick="selectChoice(this, '.color-choice')">${color}</button>`).join("")}</div><button class="cta" ${selectedColorStock < 1 ? "disabled" : ""} onclick="addSelectedProduct()">${selectedColorStock < 1 ? "Wyprzedane" : "Dodaj do koszyka"}</button></div></div>`;
+        $("productDetail").innerHTML = `<div class="product-detail"><div><div class="gallery-stage"><img class="detail-main" id="detailImage" src="${images[selectedImageIndex]}" alt="${x[0]}" onclick="openLightbox(${selectedImageIndex})"><button class="gallery-nav prev" type="button" aria-label="Poprzednie zdjęcie" onclick="moveProductImage(-1)" ${images.length < 2 ? "disabled" : ""}>‹</button><button class="gallery-nav next" type="button" aria-label="Następne zdjęcie" onclick="moveProductImage(1)" ${images.length < 2 ? "disabled" : ""}>›</button><span class="gallery-count">${selectedImageIndex + 1} / ${images.length}</span></div><div class="thumbs">${images.map((image, i) => `<button type="button" class="${i === selectedImageIndex ? "active" : ""}" onclick="selectProductImage(${i})"><img src="${image}" alt="Zdjęcie ${i + 1}"></button>`).join("")}</div></div><div><div class="eyebrow">${x[1]}</div><h2>${x[0]}</h2><div class="price">${money(x[2])}</div>${selectedColorStock < 1 ? `<div class="sold-out">Wyprzedane</div>` : `<div class="note">Dostępne dla tego koloru: ${selectedColorStock} szt.</div>`}<div class="choice-title">Rozmiar</div><div class="choices">${sizes.map((size, i) => `<button class="choice size-choice${i === 0 ? " selected" : ""}" data-value="${size}" onclick="selectChoice(this, '.size-choice')">${size}</button>`).join("")}</div><div class="choice-title">Kolor</div><div class="choices">${colors.map((color, i) => `<button class="choice color-choice${i === selectedColorIndex ? " selected" : ""}" data-index="${i}" data-value="${color}" onclick="selectChoice(this, '.color-choice')">${color}</button>`).join("")}</div><button class="cta" ${selectedColorStock < 1 ? "disabled" : ""} onclick="addSelectedProduct()">${selectedColorStock < 1 ? "Wyprzedane" : "Dodaj do koszyka"}</button></div></div>`;
         const stage = document.querySelector(".gallery-stage");
         if (stage && images.length > 1) {
           let startX = 0;
@@ -1090,6 +1142,31 @@
         if (images.length < 2) return;
         selectedImageIndex = (selectedImageIndex + direction + images.length) % images.length;
         renderProductDetail();
+      }
+      function lightboxImages() {
+        const product = P[selectedProductIndex];
+        if (!product) return [];
+        const entry = colorGallery(product)[selectedColorIndex];
+        return entry?.images?.length ? entry.images : product[3] || [];
+      }
+      function openLightbox(index) {
+        const images = lightboxImages();
+        if (!images.length) return;
+        selectedImageIndex = Math.min(Math.max(index, 0), images.length - 1);
+        $("lightboxImage").src = images[selectedImageIndex];
+        $("lightboxImage").alt = `Zdjęcie ${selectedImageIndex + 1} produktu`;
+        $("lightboxPrev").disabled = images.length < 2;
+        $("lightboxNext").disabled = images.length < 2;
+        $("lightboxModal").classList.add("open");
+      }
+      function moveLightboxImage(direction) {
+        const images = lightboxImages();
+        if (images.length < 2) return;
+        selectedImageIndex = (selectedImageIndex + direction + images.length) % images.length;
+        openLightbox(selectedImageIndex);
+      }
+      function closeLightbox() {
+        $("lightboxModal").classList.remove("open");
       }
       function selectChoice(button, selector) {
         document.querySelectorAll(selector).forEach((item) => item.classList.remove("selected"));
@@ -1284,7 +1361,11 @@
         loginClose = $("loginClose"),
         orderModal = $("orderModal"),
         orderClose = $("orderClose"),
-        checkoutButton = $("checkoutBtn");
+        checkoutButton = $("checkoutBtn"),
+        lightboxModal = $("lightboxModal"),
+        lightboxClose = $("lightboxClose"),
+        lightboxPrev = $("lightboxPrev"),
+        lightboxNext = $("lightboxNext");
       $("items").addEventListener("click", (event) => {
         const button = event.target.closest("[data-cart-delta]");
         if (!button) return;
@@ -1361,6 +1442,18 @@
       );
       productModal.addEventListener("click", (e) => {
         if (e.target === productModal) productModal.classList.remove("open");
+      });
+      lightboxClose.addEventListener("click", closeLightbox);
+      lightboxPrev.addEventListener("click", () => moveLightboxImage(-1));
+      lightboxNext.addEventListener("click", () => moveLightboxImage(1));
+      lightboxModal.addEventListener("click", (event) => {
+        if (event.target === lightboxModal) closeLightbox();
+      });
+      document.addEventListener("keydown", (event) => {
+        if (!lightboxModal.classList.contains("open")) return;
+        if (event.key === "Escape") closeLightbox();
+        if (event.key === "ArrowLeft") moveLightboxImage(-1);
+        if (event.key === "ArrowRight") moveLightboxImage(1);
       });
       loginButton.addEventListener("click", () => {
         loginModal.classList.add("open");
