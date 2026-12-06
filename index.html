@@ -1130,7 +1130,7 @@
           ? a
               .map(
                 (o) =>
-                  `<div class="row"><img src="${o.image}" alt="${o.color}"><div><div class="cat">${o.x[1]}</div><h4>${o.x[0]}</h4><div class="note">Rozmiar: ${o.size}<br>Kolor: ${o.color}<br>Pozostało w magazynie: ${Math.max(0, Number(o.x[9]) - cartCountForProduct(o.i))} szt.</div><div class="note">Cena za sztukę: ${money(o.x[2])}</div><strong class="line-total">Razem za tę pozycję: ${money(o.x[2] * o.n)}</strong><div class="qty"><button type="button" onclick="event.preventDefault();event.stopPropagation();change(${o.i},${JSON.stringify(o.size)},${JSON.stringify(o.color)},-1)">−</button><input class="qty-input" type="number" min="1" max="${Number(o.x[9])}" value="${o.n}" onchange="setQuantity(${o.i},${JSON.stringify(o.size)},${JSON.stringify(o.color)},this.value)"><button type="button" ${cartCountForProduct(o.i) >= Number(o.x[9]) ? "disabled" : ""} onclick="event.preventDefault();event.stopPropagation();change(${o.i},${JSON.stringify(o.size)},${JSON.stringify(o.color)},1)">+</button></div></div></div>`,
+                  `<div class="row"><img src="${o.image}" alt="${o.color}"><div><div class="cat">${o.x[1]}</div><h4>${o.x[0]}</h4><div class="note">Rozmiar: ${o.size}<br>Kolor: ${o.color}<br>Pozostało w magazynie: ${Math.max(0, Number(o.x[9]) - cartCountForProduct(o.i))} szt.</div><div class="note">Cena za sztukę: ${money(o.x[2])}</div><strong class="line-total">Razem za tę pozycję: ${money(o.x[2] * o.n)}</strong><div class="qty"><button type="button" data-cart-delta="-1" data-cart-index="${o.i}" data-cart-size="${encodeURIComponent(o.size)}" data-cart-color="${encodeURIComponent(o.color)}">−</button><input class="qty-input" type="number" min="1" max="${Number(o.x[9])}" value="${o.n}" data-cart-quantity="true" data-cart-index="${o.i}" data-cart-size="${encodeURIComponent(o.size)}" data-cart-color="${encodeURIComponent(o.color)}"><button type="button" data-cart-delta="1" data-cart-index="${o.i}" data-cart-size="${encodeURIComponent(o.size)}" data-cart-color="${encodeURIComponent(o.color)}" ${cartCountForProduct(o.i) >= Number(o.x[9]) ? "disabled" : ""}>+</button></div></div></div>`,
               )
               .join("")
           : '<p class="note">Koszyk jest pusty.</p>';
@@ -1226,6 +1226,28 @@
         orderModal = $("orderModal"),
         orderClose = $("orderClose"),
         checkoutButton = $("checkoutBtn");
+      $("items").addEventListener("click", (event) => {
+        const button = event.target.closest("[data-cart-delta]");
+        if (!button) return;
+        event.preventDefault();
+        event.stopPropagation();
+        change(
+          Number(button.dataset.cartIndex),
+          decodeURIComponent(button.dataset.cartSize),
+          decodeURIComponent(button.dataset.cartColor),
+          Number(button.dataset.cartDelta),
+        );
+      });
+      $("items").addEventListener("change", (event) => {
+        const input = event.target.closest("[data-cart-quantity]");
+        if (!input) return;
+        setQuantity(
+          Number(input.dataset.cartIndex),
+          decodeURIComponent(input.dataset.cartSize),
+          decodeURIComponent(input.dataset.cartColor),
+          input.value,
+        );
+      });
       function renderUploadLists() {
         const labels = [
           ["productImages1List", selectedUploadFiles1],
