@@ -461,6 +461,35 @@
       .owner-panel button {
         margin-top: 4px;
       }
+      .admin-products {
+        border-top: 1px solid var(--l);
+        margin-top: 28px;
+        padding-top: 22px;
+      }
+      .admin-product-row {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        border-bottom: 1px solid var(--l);
+        padding: 12px 0;
+      }
+      .admin-product-row img {
+        width: 54px;
+        height: 66px;
+        object-fit: cover;
+      }
+      .admin-product-row > div:nth-child(2) {
+        flex: 1;
+      }
+      .admin-product-row strong {
+        display: block;
+        margin-bottom: 4px;
+      }
+      .admin-edit {
+        border: 1px solid var(--i);
+        background: transparent;
+        padding: 9px 13px;
+      }
       @media (max-width: 600px) {
         .owner-panel form {
           grid-template-columns: 1fr;
@@ -584,7 +613,8 @@
       <div class="eyebrow">Panel właściciela</div>
       <h2>Dodaj nowe ubranie</h2>
       <p class="note">
-        Wybierz maksymalnie 6 zdjęć, zaznacz dostępne rozmiary i dodaj do 2 kolorów.
+        Dodaj zdjęcia osobno dla każdego koloru. Łącznie możesz wybrać maksymalnie 6 zdjęć.
+        Następnie zaznacz dostępne rozmiary i dodaj do 2 kolorów.
         Produkt zostanie zapisany w Firebase.
       </p>
       <form id="productForm">
@@ -602,7 +632,7 @@
           placeholder="Cena w zł"
           required
         />
-        <input id="productImages" type="file" accept="image/*" multiple required />
+        <input id="productImages1" type="file" accept="image/*" multiple required />
         <div class="size-picks">
           <strong>Wybierz dostępne rozmiary</strong>
           <label><input type="checkbox" name="productSize" value="XS" /> XS</label>
@@ -613,11 +643,18 @@
           <label><input type="checkbox" name="productSize" value="XXL" /> XXL</label>
         </div>
         <input id="productColor1" placeholder="Kolor 1, np. Czarny" required />
+        <input id="productImages2" type="file" accept="image/*" multiple />
         <input id="productColor2" placeholder="Kolor 2, np. Beżowy (opcjonalnie)" />
         <input id="productBadge" placeholder="Etykieta, np. Nowość" />
-        <button class="cta" type="submit">Dodaj produkt</button>
+        <button class="cta" id="productSubmit" type="submit">Dodaj produkt</button>
+        <button class="admin-edit" id="cancelEdit" type="button" hidden>Anuluj edycję</button>
       </form>
       <p class="note" id="productStatus"></p>
+      <div class="admin-products">
+        <div class="eyebrow">Zarządzaj katalogiem</div>
+        <h3>Wszystkie ubrania</h3>
+        <div id="adminProducts"><p class="note">Ładowanie produktów z Firebase…</p></div>
+      </div>
     </section>
     <footer class="footer" id="kontakt">
       <div>
@@ -689,6 +726,7 @@
       let P = [];
       let f = "Wszystkie",
         cart = [],
+        editingProductKey = null,
         money = (n) =>
           n.toLocaleString("pl-PL", { style: "currency", currency: "PLN" });
       function render() {
@@ -714,13 +752,52 @@
         document
           .querySelectorAll(".filter")
           .forEach((b) => b.classList.toggle("active", b.dataset.f === f));
+        renderAdminProducts();
         update();
+      }
+      function renderAdminProducts() {
+        const list = $("adminProducts");
+        if (!list) return;
+        list.innerHTML = P.length
+          ? P.map(
+              (x, i) =>
+                `<div class="admin-product-row"><img src="${x[3][0]}" alt=""><div><strong>${x[0]}</strong><span class="note">${x[1]} · ${money(x[2])}</span></div><button class="admin-edit" type="button" onclick="startEditProduct(${i})">Edytuj</button></div>`,
+            ).join("")
+          : '<p class="note">Brak produktów w Firebase.</p>';
+      }
+      function startEditProduct(i) {
+        const x = P[i];
+        if (!x) return;
+        editingProductKey = x[8];
+        $("productName").value = x[0];
+        $("productCategory").value = x[1];
+        $("productPrice").value = x[2];
+        $("productColor1").value = x[6]?.[0] || "";
+        $("productColor2").value = x[6]?.[1] || "";
+        $("productBadge").value = x[4] || "";
+        document.querySelectorAll('input[name="productSize"]').forEach((input) => {
+          input.checked = Boolean(x[5]?.includes(input.value));
+        });
+        $("productImages").value = "";
+        $("productSubmit").textContent = "Zapisz zmiany";
+        $("cancelEdit").hidden = false;
+        $("productStatus").textContent =
+          "Edytujesz produkt. Wybierz nowe zdjęcia tylko wtedy, gdy chcesz je zastąpić.";
+        ownerPanel.scrollIntoView({ behavior: "smooth" });
+      }
+      function resetProductForm() {
+        editingProductKey = null;
+        $("productForm").reset();
+        $("productSubmit").textContent = "Dodaj produkt";
+        $("cancelEdit").hidden = true;
       }
       let selectedProductIndex = null;
       let selectedImageIndex = 0;
+      let selectedColorIndex = 0;
       function openProduct(i) {
         selectedProductIndex = i;
         selectedImageIndex = 0;
+        selectedColorIndex = 0;
         renderProductDetail();
         $("productModal").classList.add("open");
       }
@@ -731,8 +808,13 @@
           ? x[5]
           : ["XS", "S", "M", "L", "XL", "XXL"];
         const colors = x[6] && x[6].length ? x[6] : ["Jeden kolor"];
-        const images = x[3] && x[3].length ? x[3] : [""];
-        $("productDetail").innerHTML = `<div class="product-detail"><div><img class="detail-main" id="detailImage" src="${images[selectedImageIndex]}" alt="${x[0]}"><div class="thumbs">${images.map((image, i) => `<button class="${i === selectedImageIndex ? "active" : ""}" onclick="selectProductImage(${i})"><img src="${image}" alt="Zdjęcie ${i + 1}"></button>`).join("")}</div></div><div><div class="eyebrow">${x[1]}</div><h2>${x[0]}</h2><div class="price">${money(x[2])}</div><div class="choice-title">Rozmiar</div><div class="choices">${sizes.map((size, i) => `<button class="choice size-choice${i === 0 ? " selected" : ""}" data-value="${size}" onclick="selectChoice(this, '.size-choice')">${size}</button>`).join("")}</div><div class="choice-title">Kolor</div><div class="choices">${colors.map((color, i) => `<button class="choice color-choice${i === 0 ? " selected" : ""}" data-value="${color}" onclick="selectChoice(this, '.color-choice')">${color}</button>`).join("")}</div><button class="cta" onclick="addSelectedProduct()">Dodaj do koszyka</button></div></div>`;
+        const colorImages = x[7] && x[7].length ? x[7] : [];
+        const images = colorImages[selectedColorIndex]?.images?.length
+          ? colorImages[selectedColorIndex].images
+          : x[3] && x[3].length
+            ? x[3]
+            : [""];
+        $("productDetail").innerHTML = `<div class="product-detail"><div><img class="detail-main" id="detailImage" src="${images[selectedImageIndex]}" alt="${x[0]}"><div class="thumbs">${images.map((image, i) => `<button class="${i === selectedImageIndex ? "active" : ""}" onclick="selectProductImage(${i})"><img src="${image}" alt="Zdjęcie ${i + 1}"></button>`).join("")}</div></div><div><div class="eyebrow">${x[1]}</div><h2>${x[0]}</h2><div class="price">${money(x[2])}</div><div class="choice-title">Rozmiar</div><div class="choices">${sizes.map((size, i) => `<button class="choice size-choice${i === 0 ? " selected" : ""}" data-value="${size}" onclick="selectChoice(this, '.size-choice')">${size}</button>`).join("")}</div><div class="choice-title">Kolor</div><div class="choices">${colors.map((color, i) => `<button class="choice color-choice${i === selectedColorIndex ? " selected" : ""}" data-index="${i}" data-value="${color}" onclick="selectChoice(this, '.color-choice')">${color}</button>`).join("")}</div><button class="cta" onclick="addSelectedProduct()">Dodaj do koszyka</button></div></div>`;
       }
       function selectProductImage(i) {
         selectedImageIndex = i;
@@ -741,6 +823,11 @@
       function selectChoice(button, selector) {
         document.querySelectorAll(selector).forEach((item) => item.classList.remove("selected"));
         button.classList.add("selected");
+        if (selector === ".color-choice") {
+          selectedColorIndex = Number(button.dataset.index) || 0;
+          selectedImageIndex = 0;
+          renderProductDetail();
+        }
       }
       function addSelectedProduct() {
         const size = document.querySelector(".size-choice.selected")?.dataset.value || "Uniwersalny";
@@ -834,6 +921,8 @@
         ownerPanel = $("ownerPanel"),
         productModal = $("productModal"),
         productClose = $("productClose"),
+        productSubmit = $("productSubmit"),
+        cancelEdit = $("cancelEdit"),
         loginModal = $("loginModal"),
         loginClose = $("loginClose");
       searchBox.addEventListener("input", render);
@@ -892,6 +981,10 @@
         updateOwnerUi();
         $("productStatus").textContent = "Wylogowano z panelu właściciela.";
       });
+      cancelEdit.addEventListener("click", () => {
+        resetProductForm();
+        $("productStatus").textContent = "Edycja anulowana.";
+      });
       async function readImageFile(file) {
         if (!file || !file.type.startsWith("image/"))
           throw new Error("Wybierz plik obrazu.");
@@ -915,32 +1008,59 @@
         }
         try {
           status.textContent = "Przesyłanie zdjęcia i zapisywanie w Firebase…";
-          const files = Array.from($("productImages").files || []);
-          if (!files.length || files.length > 6)
-            throw new Error("Wybierz od 1 do 6 zdjęć produktu.");
-          const images = await Promise.all(files.map(readImageFile));
+          const files1 = Array.from($("productImages1").files || []);
+          const files2 = Array.from($("productImages2").files || []);
+          const totalFiles = files1.length + files2.length;
+          if ((!editingProductKey && !files1.length) || totalFiles > 6)
+            throw new Error("Dodaj zdjęcia koloru 1 i maksymalnie 6 zdjęć łącznie.");
+          const currentProduct = P.find((product) => product[8] === editingProductKey);
+          const images1 = files1.length
+            ? await Promise.all(files1.map(readImageFile))
+            : currentProduct?.[7]?.[0]?.images || currentProduct?.[3] || [];
+          const images2 = files2.length
+            ? await Promise.all(files2.map(readImageFile))
+            : currentProduct?.[7]?.[1]?.images || [];
+          const images = images1.concat(images2);
+          const color1 = $("productColor1").value.trim();
+          const color2 = $("productColor2").value.trim();
+          if (color2 && !images2.length)
+            throw new Error("Dodaj zdjęcia także dla koloru 2 albo usuń jego nazwę.");
+          if (files2.length && !color2)
+            throw new Error("Podaj nazwę koloru 2 dla wybranych zdjęć.");
+          const colorImages = [
+            { color: color1, images: images1 },
+            ...(color2 ? [{ color: color2, images: images2 }] : []),
+          ];
           const sizes = Array.from(
             document.querySelectorAll('input[name="productSize"]:checked'),
           ).map((input) => input.value);
-          const colors = [$("productColor1").value, $("productColor2").value]
-            .map((value) => value.trim())
-            .filter(Boolean);
+          const colors = colorImages.map((entry) => entry.color).filter(Boolean);
           if (!sizes.length || !colors.length)
             throw new Error("Dodaj przynajmniej jeden rozmiar i jeden kolor.");
           await window.wayneFirebaseReady;
           if (!window.wayneSaveProduct)
             throw new Error("Firebase nie jest gotowy.");
-          await window.wayneSaveProduct({
+          const product = {
             name,
             category: $("productCategory").value,
             price,
             images,
             sizes,
             colors,
+            colorImages,
             badge: $("productBadge").value.trim(),
-          });
-          e.target.reset();
-          status.textContent = "Produkt został zapisany w Firebase i pojawi się w katalogu.";
+          };
+          if (editingProductKey) {
+            if (!window.wayneUpdateProduct)
+              throw new Error("Aktualizacja Firebase nie jest gotowa.");
+            await window.wayneUpdateProduct(editingProductKey, product);
+            resetProductForm();
+            status.textContent = "Zmiany produktu zostały zapisane w Firebase.";
+          } else {
+            await window.wayneSaveProduct(product);
+            e.target.reset();
+            status.textContent = "Produkt został zapisany w Firebase i pojawi się w katalogu.";
+          }
         } catch (error) {
           status.textContent =
             error.message ||
@@ -959,6 +1079,7 @@
         ref,
         push,
         set,
+        update,
       } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-database.js";
 
       const firebaseConfig = {
@@ -984,34 +1105,60 @@
             images: product.images,
             sizes: product.sizes,
             colors: product.colors,
+            colorImages: product.colorImages,
             badge: product.badge || "",
             createdAt: Date.now(),
+          });
+        };
+        window.wayneUpdateProduct = async (key, product) => {
+          await update(ref(database, `products/${key}`), {
+            name: product.name,
+            category: product.category,
+            price: product.price,
+            images: product.images,
+            sizes: product.sizes,
+            colors: product.colors,
+            colorImages: product.colorImages,
+            badge: product.badge || "",
+            updatedAt: Date.now(),
           });
         };
         onValue(
           ref(database, "products"),
           (snapshot) => {
             const data = snapshot.val() || {};
-            P = Object.values(data)
+            P = Object.entries(data)
+              .map(([key, product]) => ({ key, ...product }))
               .filter(
                 (product) =>
                   product &&
                   product.name &&
                   (product.images?.length || product.image),
               )
-              .map((product) => [
-                product.name,
-                product.category || "Unisex",
-                Number(product.price) || 0,
-                Array.isArray(product.images)
+              .map((product) => {
+                const images = Array.isArray(product.images)
                   ? product.images
                   : product.image
                     ? [product.image]
-                    : [],
-                product.badge || "",
-                Array.isArray(product.sizes) ? product.sizes : [],
-                Array.isArray(product.colors) ? product.colors : [],
-              ]);
+                    : [];
+                const colors = Array.isArray(product.colors) && product.colors.length
+                  ? product.colors
+                  : ["Jeden kolor"];
+                const colorImages = Array.isArray(product.colorImages)
+                  ? product.colorImages
+                  : [{ color: colors[0], images }];
+                return [
+                  product.name,
+                  product.category || "Unisex",
+                  Number(product.price) || 0,
+                  images,
+                  product.badge || "",
+                  Array.isArray(product.sizes) ? product.sizes : [],
+                  colors,
+                  colorImages,
+                  product.key,
+                ];
+              });
             render();
           },
           () => {
