@@ -1018,7 +1018,7 @@
           const items = Array.isArray(order.items) ? order.items : [];
           const status = order.status || "Nowe";
           const canDelete = status === "Gotowe" || status === "Zakończone" || status === "Anulowane";
-          return `<article class="order-card"><div class="order-head"><div><strong>Zamówienie #${escapeHtml(order.key)}</strong><span class="note">${escapeHtml(date)} · ${escapeHtml(order.customer?.name)}</span></div><div><select class="order-status" onchange="updateOrderStatus('${escapeHtml(order.key)}', this.value)"><option ${status === "Nowe" ? "selected" : ""}>Nowe</option><option ${status === "W realizacji" ? "selected" : ""}>W realizacji</option><option ${status === "Gotowe" ? "selected" : ""}>Gotowe</option><option ${status === "Wysłane" ? "selected" : ""}>Wysłane</option><option ${status === "Zakończone" ? "selected" : ""}>Zakończone</option><option ${status === "Anulowane" ? "selected" : ""}>Anulowane</option></select><button class="order-delete" type="button" onclick="deleteOrder('${escapeHtml(order.key)}')" ${canDelete ? "" : "disabled"}>Usuń</button></div></div><p class="note">${escapeHtml(order.customer?.email)} · ${escapeHtml(order.customer?.phone)}<br>${escapeHtml(order.customer?.address)}, ${escapeHtml(order.customer?.postal)} ${escapeHtml(order.customer?.city)}${order.customer?.note ? `<br>Uwagi: ${escapeHtml(order.customer.note)}` : ""}</p><div class="order-items">${items.map((item) => `<p>${escapeHtml(item.name)} · ${escapeHtml(item.size)} · ${escapeHtml(item.color)} × ${Number(item.quantity) || 0} — ${money(Number(item.unitPrice) * Number(item.quantity))}</p>`).join("")}<strong>Suma: ${money(Number(order.total) || 0)}</strong></div></article>`;
+          return `<article class="order-card"><div class="order-head"><div><strong>Zamówienie #${escapeHtml(order.orderNumber || order.key)}</strong><span class="note">${escapeHtml(date)} · ${escapeHtml(order.customer?.name)}</span></div><div><select class="order-status" onchange="updateOrderStatus('${escapeHtml(order.key)}', this.value)"><option ${status === "Nowe" ? "selected" : ""}>Nowe</option><option ${status === "W realizacji" ? "selected" : ""}>W realizacji</option><option ${status === "Gotowe" ? "selected" : ""}>Gotowe</option><option ${status === "Wysłane" ? "selected" : ""}>Wysłane</option><option ${status === "Zakończone" ? "selected" : ""}>Zakończone</option><option ${status === "Anulowane" ? "selected" : ""}>Anulowane</option></select><button class="order-delete" type="button" onclick="deleteOrder('${escapeHtml(order.key)}')" ${canDelete ? "" : "disabled"}>Usuń</button></div></div><p class="note">${escapeHtml(order.customer?.email)} · ${escapeHtml(order.customer?.phone)}<br>${escapeHtml(order.customer?.address)}, ${escapeHtml(order.customer?.postal)} ${escapeHtml(order.customer?.city)}${order.customer?.note ? `<br>Uwagi: ${escapeHtml(order.customer.note)}` : ""}</p><div class="order-items">${items.map((item) => `<p>${escapeHtml(item.name)} · ${escapeHtml(item.size)} · ${escapeHtml(item.color)} × ${Number(item.quantity) || 0} — ${money(Number(item.unitPrice) * Number(item.quantity))}</p>`).join("")}<strong>Suma: ${money(Number(order.total) || 0)}</strong></div></article>`;
         }).join("");
       }
       async function updateOrderStatus(key, status) {
@@ -1537,12 +1537,12 @@
         try {
           status.textContent = "Zapisywanie zamówienia…";
           await window.wayneFirebaseReady;
-          await window.wayneCreateOrder({ customer, items, total, stockChanges });
+          const orderNumber = await window.wayneCreateOrder({ customer, items, total, stockChanges });
           cart = [];
           writeCart();
           update();
           event.target.reset();
-          status.textContent = "Zamówienie zapisane. Skontaktujemy się z Tobą w sprawie płatności i wysyłki.";
+          status.textContent = `Zamówienie ${orderNumber} zapisane. Skontaktujemy się z Tobą w sprawie płatności i wysyłki.`;
         } catch (error) {
           status.textContent = error.message || "Nie udało się zapisać zamówienia. Spróbuj ponownie.";
         }
@@ -1752,6 +1752,18 @@
         window.wayneDeleteProduct = async (key) => {
           await remove(ref(database, `products/${key}`));
         };
+        const formatOrderNumber = (sequence) => {
+          const value = Math.max(1, Number(sequence) || 1) - 1;
+          const lettersIndex = Math.floor(value / 9999);
+          const digits = (value % 9999) + 1;
+          let letters = "";
+          let remaining = lettersIndex;
+          for (let position = 0; position < 3; position++) {
+            letters = String.fromCharCode(65 + (remaining % 26)) + letters;
+            remaining = Math.floor(remaining / 26);
+          }
+          return `${letters}${String(digits).padStart(4, "0")}`;
+        };
         window.wayneCreateOrder = async (order) => {
           const orderRef = push(ref(database, "orders"));
           const applied = [];
@@ -1781,14 +1793,18 @@
               if (!result.committed) throw new Error("Nie ma wystarczającej liczby sztuk w magazynie.");
               applied.push(change);
             }
+            const sequenceResult = await runTransaction(ref(database, "orderSequence"), (current) => Number(current || 0) + 1);
+            const orderNumber = formatOrderNumber(sequenceResult.snapshot.val());
             await set(orderRef, {
+              orderNumber,
               customer: order.customer,
               items: order.items,
               total: order.total,
-              status: "Nowe",
-              createdAt: Date.now(),
-            });
-          } catch (error) {
+            status: "Nowe",
+            createdAt: Date.now(),
+          });
+          return orderNumber;
+        } catch (error) {
             await remove(orderRef);
             for (const change of applied) {
               await runTransaction(ref(database, `products/${change.key}`), (product) => {
