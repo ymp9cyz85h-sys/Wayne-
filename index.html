@@ -498,6 +498,12 @@
         color: var(--m);
         align-self: center;
       }
+      .upload-list {
+        grid-column: 1 / -1;
+        font-size: 12px;
+        color: var(--m);
+        min-height: 18px;
+      }
       .owner-panel button {
         margin-top: 4px;
       }
@@ -659,9 +665,10 @@
       <div class="eyebrow">Panel właściciela</div>
       <h2>Dodaj nowe ubranie</h2>
       <p class="note">
-        Dodaj kilka zdjęć osobno dla każdego koloru. Łącznie możesz wybrać maksymalnie 6 zdjęć,
-        a klient będzie mógł je przesuwać w galerii produktu. Następnie zaznacz dostępne rozmiary
-        i dodaj do 2 kolorów.
+        Dodaj kilka zdjęć osobno dla każdego koloru. Możesz wybrać je naraz albo kliknąć wybór
+        plików kilka razy — zdjęcia będą dopisywane do listy. Łącznie możesz wybrać maksymalnie
+        6 zdjęć, a klient będzie mógł je przesuwać w galerii produktu. Następnie zaznacz dostępne
+        rozmiary i dodaj do 2 kolorów.
         Produkt zostanie zapisany w Firebase.
       </p>
       <form id="productForm">
@@ -681,6 +688,7 @@
         />
         <label class="upload-label" for="productImages1">Zdjęcia koloru 1 (możesz wybrać kilka)</label>
         <input id="productImages1" type="file" accept="image/*" multiple />
+        <div class="upload-list" id="productImages1List">Nie wybrano jeszcze zdjęć.</div>
         <div class="size-picks">
           <strong>Wybierz dostępne rozmiary</strong>
           <label><input type="checkbox" name="productSize" value="XS" /> XS</label>
@@ -694,6 +702,7 @@
         <input id="productColor2" placeholder="Kolor 2, np. Beżowy (opcjonalnie)" />
         <label class="upload-label" for="productImages2">Zdjęcia koloru 2 (opcjonalnie)</label>
         <input id="productImages2" type="file" accept="image/*" multiple />
+        <div class="upload-list" id="productImages2List">Nie wybrano jeszcze zdjęć.</div>
         <input id="productBadge" placeholder="Etykieta, np. Nowość" />
         <button class="cta" id="productSubmit" type="submit">Dodaj produkt</button>
         <button class="admin-edit" id="cancelEdit" type="button" hidden>Anuluj edycję</button>
@@ -774,6 +783,8 @@
         cart = [],
         editingProductKey = null,
         editingProductImages = null,
+        selectedUploadFiles1 = [],
+        selectedUploadFiles2 = [],
         money = (n) =>
           n.toLocaleString("pl-PL", { style: "currency", currency: "PLN" });
       function render() {
@@ -827,6 +838,9 @@
         });
         $("productImages1").value = "";
         $("productImages2").value = "";
+        selectedUploadFiles1 = [];
+        selectedUploadFiles2 = [];
+        renderUploadLists();
         $("productSubmit").textContent = "Zapisz zmiany";
         $("cancelEdit").hidden = false;
         $("productStatus").textContent =
@@ -843,7 +857,10 @@
       function resetProductForm() {
         editingProductKey = null;
         editingProductImages = null;
+        selectedUploadFiles1 = [];
+        selectedUploadFiles2 = [];
         $("productForm").reset();
+        renderUploadLists();
         $("productSubmit").textContent = "Dodaj produkt";
         $("cancelEdit").hidden = true;
       }
@@ -1040,6 +1057,36 @@
         cancelEdit = $("cancelEdit"),
         loginModal = $("loginModal"),
         loginClose = $("loginClose");
+      function renderUploadLists() {
+        const labels = [
+          ["productImages1List", selectedUploadFiles1],
+          ["productImages2List", selectedUploadFiles2],
+        ];
+        labels.forEach(([id, files]) => {
+          const list = $(id);
+          if (!list) return;
+          list.textContent = files.length
+            ? `Wybrano ${files.length} zdjęć: ${files.map((file) => file.name).join(", ")}`
+            : "Nie wybrano jeszcze zdjęć.";
+        });
+      }
+      function appendUploadFiles(input, colorIndex) {
+        const files = Array.from(input.files || []);
+        const target = colorIndex === 1 ? selectedUploadFiles1 : selectedUploadFiles2;
+        files.forEach((file) => {
+          if (!target.some((current) => current.name === file.name && current.size === file.size))
+            target.push(file);
+        });
+        input.value = "";
+        renderUploadLists();
+      }
+      $("productImages1").addEventListener("change", (event) =>
+        appendUploadFiles(event.target, 1),
+      );
+      $("productImages2").addEventListener("change", (event) =>
+        appendUploadFiles(event.target, 2),
+      );
+      renderUploadLists();
       searchBox.addEventListener("input", render);
       sortBox.addEventListener("change", render);
       document.querySelectorAll(".filter").forEach((b) =>
@@ -1116,8 +1163,8 @@
         }
         try {
           status.textContent = "Przesyłanie zdjęcia i zapisywanie w Firebase…";
-          const files1 = Array.from($("productImages1").files || []);
-          const files2 = Array.from($("productImages2").files || []);
+          const files1 = selectedUploadFiles1;
+          const files2 = selectedUploadFiles2;
           const currentProduct = P.find((product) => product[8] === editingProductKey);
           if (editingProductKey && !currentProduct)
             throw new Error("Nie znaleziono produktu do aktualizacji. Odśwież stronę.");
