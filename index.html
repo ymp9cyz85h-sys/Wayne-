@@ -917,21 +917,28 @@
             required
           /><button class="cta" type="submit">Zaloguj się</button>
         </form>
-        <div class="eyebrow" style="margin: 20px 0 10px">Nowe konto</div>
-        <form id="registerForm">
-          <input id="registerEmail" type="email" placeholder="E-mail" required /><input
+        <button class="admin-edit" id="showRegister" type="button">Rejestracja</button>
+        <form id="registerForm" hidden>
+          <input id="registerFirstName" placeholder="Imię" required />
+          <input id="registerLastName" placeholder="Nazwisko" required />
+          <input id="registerPhone" type="tel" placeholder="Numer telefonu" required />
+          <input id="registerEmail" type="email" placeholder="E-mail" required />
+          <input
             id="registerPass"
             type="password"
             placeholder="Hasło — minimum 6 znaków"
             minlength="6"
             required
-          /><input
+          />
+          <input
             id="registerPassConfirm"
             type="password"
             placeholder="Powtórz hasło"
             minlength="6"
             required
-          /><button class="cta" type="submit">Utwórz konto</button>
+          />
+          <button class="cta" type="submit">Utwórz konto</button>
+          <button class="admin-edit" id="backToLogin" type="button">Mam już konto — zaloguj się</button>
         </form>
         <p class="note" id="loginStatus"></p>
       </div>
@@ -1350,7 +1357,13 @@
         orderModal.classList.add("open");
         $("orderName").focus();
       }
+      function resetAccountModal() {
+        $("loginForm").hidden = false;
+        $("showRegister").hidden = false;
+        $("registerForm").hidden = true;
+      }
       function openLogin() {
+        resetAccountModal();
         document.getElementById("loginModal").classList.add("open");
       }
       let firebaseUser = null;
@@ -1508,6 +1521,18 @@
       loginModal.addEventListener("click", (e) => {
         if (e.target === loginModal) loginModal.classList.remove("open");
       });
+      $("showRegister").addEventListener("click", () => {
+        $("loginForm").hidden = true;
+        $("showRegister").hidden = true;
+        $("registerForm").hidden = false;
+        $("registerFirstName").focus();
+      });
+      $("backToLogin").addEventListener("click", () => {
+        $("registerForm").hidden = true;
+        $("showRegister").hidden = false;
+        $("loginForm").hidden = false;
+        $("loginName").focus();
+      });
       $("loginForm").addEventListener("submit", async (e) => {
         e.preventDefault();
         $("loginStatus").textContent = "Logowanie…";
@@ -1529,6 +1554,9 @@
       });
       $("registerForm").addEventListener("submit", async (e) => {
         e.preventDefault();
+        const firstName = $("registerFirstName").value.trim();
+        const lastName = $("registerLastName").value.trim();
+        const phone = $("registerPhone").value.trim();
         const email = $("registerEmail").value.trim();
         const password = $("registerPass").value;
         if (password !== $("registerPassConfirm").value) {
@@ -1538,7 +1566,7 @@
         $("loginStatus").textContent = "Tworzenie konta…";
         try {
           await window.wayneAuthReady;
-          await window.wayneRegister(email, password);
+          await window.wayneRegister(email, password, { firstName, lastName, phone });
           $("loginStatus").textContent = "Konto utworzone. Twój koszyk został zapisany.";
           loginModal.classList.remove("open");
           e.target.reset();
@@ -1785,8 +1813,17 @@
         });
         window.wayneLogin = (email, password) =>
           signInWithEmailAndPassword(auth, email, password);
-        window.wayneRegister = (email, password) =>
-          createUserWithEmailAndPassword(auth, email, password);
+        window.wayneRegister = async (email, password, profile) => {
+          const credential = await createUserWithEmailAndPassword(auth, email, password);
+          await set(ref(database, `users/${credential.user.uid}`), {
+            firstName: profile.firstName,
+            lastName: profile.lastName,
+            phone: profile.phone,
+            email,
+            createdAt: Date.now(),
+          });
+          return credential;
+        };
         window.wayneLogout = () => signOut(auth);
         window.wayneLoadCart = async () => {
           const user = auth.currentUser;
