@@ -643,6 +643,9 @@
         margin-top: 28px;
         padding-top: 22px;
       }
+      .admin-access[hidden] {
+        display: none;
+      }
       .order-card {
         border: 1px solid var(--l);
         padding: 16px;
@@ -845,6 +848,16 @@
         <button class="admin-edit" id="cancelEdit" type="button" hidden>Anuluj edycję</button>
       </form>
       <p class="note" id="productStatus"></p>
+      <div class="admin-access" id="adminAccessPanel" hidden>
+        <div class="eyebrow">Uprawnienia</div>
+        <h3>Dodaj administratora</h3>
+        <p class="note">Wpisz e-mail osoby, która ma już konto lub utworzy je w sklepie. Po ponownym zalogowaniu zobaczy panel administracyjny.</p>
+        <form id="adminForm">
+          <input id="adminEmail" type="email" placeholder="E-mail administratora" required />
+          <button class="admin-edit" type="submit">Dodaj dostęp</button>
+        </form>
+        <p class="note" id="adminStatus"></p>
+      </div>
       <div class="admin-products">
         <div class="eyebrow">Zarządzaj katalogiem</div>
         <h3>Wszystkie ubrania</h3>
@@ -1388,10 +1401,13 @@
         document.getElementById("loginModal").classList.add("open");
       }
       let firebaseUser = null;
+      let firebaseUserIsAdmin = false;
       let cartOwnerUid = null;
       let cartSyncToken = 0;
-      const isOwnerUser = (user = firebaseUser) =>
+      const isPrimaryOwner = (user = firebaseUser) =>
         Boolean(user?.email && user.email.toLowerCase() === "admin@wayne.pl");
+      const isOwnerUser = (user = firebaseUser) =>
+        isPrimaryOwner(user) || (user === firebaseUser && firebaseUserIsAdmin);
       function syncCartForUser(user) {
         customerProfile = null;
         const token = ++cartSyncToken;
@@ -1420,6 +1436,8 @@
         logoutButton.hidden = !loggedIn;
         if (loggedIn && isOwnerUser()) ownerPanel.classList.add("open");
         else ownerPanel.classList.remove("open");
+        const accessPanel = $("adminAccessPanel");
+        if (accessPanel) accessPanel.hidden = !isPrimaryOwner();
       }
       cart = readCart();
       const $ = (id) => document.getElementById(id);
@@ -1554,6 +1572,21 @@
         $("showRegister").hidden = false;
         $("loginForm").hidden = false;
         $("loginName").focus();
+      });
+      $("adminForm").addEventListener("submit", async (e) => {
+        e.preventDefault();
+        const status = $("adminStatus");
+        const email = $("adminEmail").value.trim().toLowerCase();
+        if (!email) return;
+        status.textContent = "Zapisywanie uprawnień…";
+        try {
+          await window.wayneAuthReady;
+          await window.wayneAddAdmin(email);
+          status.textContent = "Dostęp administratora dodany. Ta osoba musi wylogować się i zalogować ponownie.";
+          e.target.reset();
+        } catch (error) {
+          status.textContent = error.message || "Nie udało się dodać administratora.";
+        }
       });
       $("loginForm").addEventListener("submit", async (e) => {
         e.preventDefault();
@@ -1820,6 +1853,9 @@
         window.wayneAuthReady = new Promise((resolve) => {
           onAuthStateChanged(auth, async (user) => {
             firebaseUser = user;
+            firebaseUserIsAdmin = Boolean(user && isPrimaryOwner(user));
+            if (user && !firebaseUserIsAdmin && window.wayneCheckAdmin)
+              firebaseUserIsAdmin = await window.wayneCheckAdmin(user.email);
             updateOwnerUi();
             if (user && isOwnerUser(user)) listenToOrders();
             else {
@@ -1847,6 +1883,21 @@
           return credential;
         };
         window.wayneLogout = () => signOut(auth);
+        const adminKey = (email) => encodeURIComponent(email.toLowerCase());
+        window.wayneCheckAdmin = async (email) => {
+          if (!email) return false;
+          const snapshot = await get(ref(database, `admins/${adminKey(email)}`));
+          return Boolean(snapshot.val());
+        };
+        window.wayneAddAdmin = async (email) => {
+          if (!auth.currentUser || auth.currentUser.email.toLowerCase() !== "admin@wayne.pl")
+            throw new Error("Tylko główny właściciel może dodawać administratorów.");
+          await set(ref(database, `admins/${adminKey(email)}`), {
+            email: email.toLowerCase(),
+            addedAt: Date.now(),
+            addedBy: auth.currentUser.email,
+          });
+        };
         window.wayneLoadCart = async () => {
           const user = auth.currentUser;
           if (!user) return [];
