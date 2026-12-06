@@ -644,8 +644,20 @@
         padding-top: 22px;
       }
       .admin-access[hidden],
-      .admin-access-content[hidden] {
+      .admin-access-content[hidden],
+      .owner-section-content[hidden] {
         display: none;
+      }
+      .owner-section {
+        margin-top: 28px;
+        padding-top: 22px;
+        border-top: 1px solid var(--l);
+      }
+      .owner-section-header {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: 12px;
       }
       .order-card {
         border: 1px solid var(--l);
@@ -794,7 +806,11 @@
     </main>
     <section class="owner-panel" id="ownerPanel">
       <div class="eyebrow">Panel właściciela</div>
-      <h2>Dodaj nowe ubranie</h2>
+      <div class="owner-section-header">
+        <h2>Dodaj nowe ubranie</h2>
+        <button class="admin-edit" type="button" data-toggle-section="productSectionContent">Ukryj</button>
+      </div>
+      <div class="owner-section-content" id="productSectionContent">
       <p class="note">
         Dodaj kilka zdjęć osobno dla każdego koloru. Możesz wybrać je naraz albo kliknąć wybór
         plików kilka razy — zdjęcia będą dopisywane do listy. Łącznie możesz wybrać maksymalnie
@@ -849,6 +865,7 @@
         <button class="admin-edit" id="cancelEdit" type="button" hidden>Anuluj edycję</button>
       </form>
       <p class="note" id="productStatus"></p>
+      </div>
       <div class="admin-access" id="adminAccessPanel" hidden>
         <div style="display: flex; justify-content: space-between; align-items: center; gap: 12px">
           <div class="eyebrow">Uprawnienia</div>
@@ -865,15 +882,25 @@
           <div id="adminList"><p class="note">Ładowanie administratorów…</p></div>
         </div>
       </div>
-      <div class="admin-products">
-        <div class="eyebrow">Zarządzaj katalogiem</div>
-        <h3>Wszystkie ubrania</h3>
-        <div id="adminProducts"><p class="note">Ładowanie produktów z Firebase…</p></div>
+      <div class="admin-products owner-section">
+        <div class="owner-section-header">
+          <div class="eyebrow">Zarządzaj katalogiem</div>
+          <button class="admin-edit" type="button" data-toggle-section="catalogSectionContent">Ukryj</button>
+        </div>
+        <div class="owner-section-content" id="catalogSectionContent">
+          <h3>Wszystkie ubrania</h3>
+          <div id="adminProducts"><p class="note">Ładowanie produktów z Firebase…</p></div>
+        </div>
       </div>
-      <div class="admin-orders">
-        <div class="eyebrow">Sprzedaż</div>
-        <h3>Zamówienia klientów</h3>
-        <div id="adminOrders"><p class="note">Ładowanie zamówień z Firebase…</p></div>
+      <div class="admin-orders owner-section">
+        <div class="owner-section-header">
+          <div class="eyebrow">Sprzedaż</div>
+          <button class="admin-edit" type="button" data-toggle-section="salesSectionContent">Ukryj</button>
+        </div>
+        <div class="owner-section-content" id="salesSectionContent">
+          <h3>Zamówienia klientów</h3>
+          <div id="adminOrders"><p class="note">Ładowanie zamówień z Firebase…</p></div>
+        </div>
       </div>
     </section>
     <footer class="footer" id="kontakt">
@@ -1592,6 +1619,13 @@
           list.innerHTML = '<p class="note">Nie udało się pobrać listy administratorów.</p>';
         }
       }
+      document.querySelectorAll("[data-toggle-section]").forEach((button) => {
+        button.addEventListener("click", () => {
+          const content = $(button.dataset.toggleSection);
+          content.hidden = !content.hidden;
+          button.textContent = content.hidden ? "Pokaż" : "Ukryj";
+        });
+      });
       $("toggleAdminAccess").addEventListener("click", () => {
         const content = $("adminAccessContent");
         content.hidden = !content.hidden;
