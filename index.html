@@ -374,6 +374,10 @@
         background: var(--o);
         margin: 0;
       }
+      .checkout:disabled {
+        opacity: 0.55;
+        cursor: not-allowed;
+      }
       .note {
         font-size: 12px;
         line-height: 1.6;
@@ -493,6 +497,12 @@
       .admin-edit {
         border: 1px solid var(--i);
         background: transparent;
+        padding: 9px 13px;
+      }
+      .admin-delete {
+        border: 1px solid #a84b42;
+        background: transparent;
+        color: #a84b42;
         padding: 9px 13px;
       }
       @media (max-width: 600px) {
@@ -688,11 +698,8 @@
       <div class="total">
         <span>Suma</span><strong id="sum">0,00 zł</strong>
       </div>
-      <button
-        class="checkout"
-        onclick="alert('To wersja demonstracyjna — płatności nie są podłączone.')"
-      >
-        Przejdź do zamówienia
+      <button class="checkout" type="button" disabled>
+        Płatności online — wkrótce
       </button>
       <p class="note">
         Koszyk zapisuje się lokalnie w tej przeglądarce. Produkty właściciela
@@ -715,13 +722,13 @@
           <button class="close" id="loginClose">×</button>
         </div>
         <p class="note">
-          To demonstracyjne logowanie właściciela. Użyj loginu wayne i hasła wayne123.
+          Zaloguj się kontem właściciela utworzonym w Firebase Authentication.
         </p>
         <form id="loginForm">
-          <input id="loginName" placeholder="Login" required /><input
+          <input id="loginName" type="email" placeholder="E-mail właściciela" required /><input
             id="loginPass"
             type="password"
-            placeholder="Hasło demonstracyjne"
+            placeholder="Hasło"
             required
           /><button class="cta" type="submit">Zaloguj</button>
         </form>
@@ -768,7 +775,7 @@
         list.innerHTML = P.length
           ? P.map(
               (x, i) =>
-                `<div class="admin-product-row"><img src="${x[3][0]}" alt=""><div><strong>${x[0]}</strong><span class="note">${x[1]} · ${money(x[2])}</span></div><button class="admin-edit" type="button" onclick="startEditProduct(${i})">Edytuj</button></div>`,
+                `<div class="admin-product-row"><img src="${x[3][0]}" alt=""><div><strong>${x[0]}</strong><span class="note">${x[1]} · ${money(x[2])}</span></div><button class="admin-edit" type="button" onclick="startEditProduct(${i})">Edytuj</button><button class="admin-delete" type="button" onclick="deleteProduct(${i})">Usuń</button></div>`,
             ).join("")
           : '<p class="note">Brak produktów w Firebase.</p>';
       }
@@ -797,6 +804,21 @@
         $("productForm").reset();
         $("productSubmit").textContent = "Dodaj produkt";
         $("cancelEdit").hidden = true;
+      }
+      async function deleteProduct(i) {
+        const product = P[i];
+        if (!product || !product[8]) return;
+        if (!window.confirm(`Usunąć produkt „${product[0]}”?`)) return;
+        try {
+          $("productStatus").textContent = "Usuwanie produktu…";
+          await window.wayneFirebaseReady;
+          await window.wayneDeleteProduct(product[8]);
+          if (editingProductKey === product[8]) resetProductForm();
+          $("productStatus").textContent = "Produkt został usunięty z Firebase.";
+        } catch (error) {
+          $("productStatus").textContent =
+            error.message || "Nie udało się usunąć produktu.";
+        }
       }
       let selectedProductIndex = null;
       let selectedImageIndex = 0;
@@ -909,8 +931,9 @@
       function openLogin() {
         document.getElementById("loginModal").classList.add("open");
       }
+      let firebaseUser = null;
       function updateOwnerUi() {
-        const loggedIn = localStorage.getItem("wayne-demo-owner") === "1";
+        const loggedIn = Boolean(firebaseUser);
         loginButton.textContent = loggedIn ? "Panel właściciela" : "Zaloguj się";
         logoutButton.hidden = !loggedIn;
         if (loggedIn) ownerPanel.classList.add("open");
@@ -962,30 +985,23 @@
       loginModal.addEventListener("click", (e) => {
         if (e.target === loginModal) loginModal.classList.remove("open");
       });
-      $("loginForm").addEventListener("submit", (e) => {
+      $("loginForm").addEventListener("submit", async (e) => {
         e.preventDefault();
-        if (
-          $("loginName").value !== "wayne" ||
-          $("loginPass").value !== "wayne123"
-        ) {
-          $("loginStatus").textContent =
-            "Nieprawidłowy login lub hasło. Użyj: wayne / wayne123";
-          return;
-        }
+        $("loginStatus").textContent = "Logowanie…";
         try {
-          localStorage.setItem("wayne-demo-owner", "1");
-        } catch (e) {}
-        $("loginStatus").textContent =
-          "Zalogowano. Otwieram panel właściciela.";
-        updateOwnerUi();
-        setTimeout(() => {
+          await window.wayneAuthReady;
+          await window.wayneLogin($("loginName").value.trim(), $("loginPass").value);
+          $("loginStatus").textContent = "Zalogowano. Otwieram panel właściciela.";
           loginModal.classList.remove("open");
           ownerPanel.scrollIntoView({ behavior: "smooth" });
-        }, 700);
+        } catch (error) {
+          $("loginStatus").textContent =
+            error.message || "Nieprawidłowy e-mail lub hasło.";
+        }
       });
-      logoutButton.addEventListener("click", () => {
-        localStorage.removeItem("wayne-demo-owner");
-        updateOwnerUi();
+      logoutButton.addEventListener("click", async () => {
+        await window.wayneAuthReady;
+        await window.wayneLogout();
         $("productStatus").textContent = "Wylogowano z panelu właściciela.";
       });
       cancelEdit.addEventListener("click", () => {
@@ -1081,10 +1097,17 @@
     <script type="module">
       import { initializeApp } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-app.js";
       import {
+        getAuth,
+        onAuthStateChanged,
+        signInWithEmailAndPassword,
+        signOut,
+      } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-auth.js";
+      import {
         getDatabase,
         onValue,
         ref,
         push,
+        remove,
         set,
         update,
       } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-database.js";
@@ -1102,7 +1125,18 @@
 
       window.wayneFirebaseReady = (async () => {
         const app = initializeApp(firebaseConfig);
+        const auth = getAuth(app);
         const database = getDatabase(app);
+        window.wayneAuthReady = new Promise((resolve) => {
+          onAuthStateChanged(auth, (user) => {
+            firebaseUser = user;
+            updateOwnerUi();
+            resolve(user);
+          });
+        });
+        window.wayneLogin = (email, password) =>
+          signInWithEmailAndPassword(auth, email, password);
+        window.wayneLogout = () => signOut(auth);
         window.wayneSaveProduct = async (product) => {
           const productRef = push(ref(database, "products"));
           await set(productRef, {
@@ -1129,6 +1163,9 @@
             badge: product.badge || "",
             updatedAt: Date.now(),
           });
+        };
+        window.wayneDeleteProduct = async (key) => {
+          await remove(ref(database, `products/${key}`));
         };
         onValue(
           ref(database, "products"),
