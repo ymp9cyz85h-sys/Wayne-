@@ -741,6 +741,7 @@
       let f = "Wszystkie",
         cart = [],
         editingProductKey = null,
+        editingProductImages = null,
         money = (n) =>
           n.toLocaleString("pl-PL", { style: "currency", currency: "PLN" });
       function render() {
@@ -797,11 +798,19 @@
         $("productSubmit").textContent = "Zapisz zmiany";
         $("cancelEdit").hidden = false;
         $("productStatus").textContent =
-          "Edytujesz produkt. Wybierz nowe zdjęcia tylko wtedy, gdy chcesz je zastąpić.";
+          "Edytujesz produkt. Obecne zdjęcia zostaną zachowane, jeśli nie wybierzesz nowych.";
+        editingProductImages = {
+          images: [...(x[3] || [])],
+          colorImages: colorGallery(x).map((entry) => ({
+            color: entry.color,
+            images: [...(entry.images || [])],
+          })),
+        };
         ownerPanel.scrollIntoView({ behavior: "smooth" });
       }
       function resetProductForm() {
         editingProductKey = null;
+        editingProductImages = null;
         $("productForm").reset();
         $("productSubmit").textContent = "Dodaj produkt";
         $("cancelEdit").hidden = true;
@@ -1052,10 +1061,10 @@
           if ((!editingProductKey && !files1.length) || totalFiles > 6)
             throw new Error("Dodaj zdjęcia koloru 1 i maksymalnie 6 zdjęć łącznie.");
           const currentProduct = P.find((product) => product[8] === editingProductKey);
-          const gallery = colorGallery(currentProduct);
+          const gallery = editingProductImages?.colorImages || colorGallery(currentProduct);
           const images1 = files1.length
             ? await Promise.all(files1.map(readImageFile))
-            : gallery[0]?.images || currentProduct?.[3] || [];
+            : gallery[0]?.images || editingProductImages?.images || currentProduct?.[3] || [];
           const images2 = files2.length
             ? await Promise.all(files2.map(readImageFile))
             : gallery[1]?.images || [];
