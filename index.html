@@ -235,6 +235,37 @@
         object-fit: cover;
         background: #e4e2da;
       }
+      .gallery-stage {
+        position: relative;
+        overflow: hidden;
+        background: #e4e2da;
+      }
+      .gallery-nav {
+        position: absolute;
+        top: 50%;
+        transform: translateY(-50%);
+        width: 38px;
+        height: 38px;
+        border: 1px solid #ffffffaa;
+        background: #20241fbb;
+        color: #fff;
+        z-index: 1;
+        font-size: 22px;
+        line-height: 1;
+      }
+      .gallery-nav.prev { left: 12px; }
+      .gallery-nav.next { right: 12px; }
+      .gallery-nav:disabled { opacity: 0.35; cursor: default; }
+      .gallery-count {
+        position: absolute;
+        right: 12px;
+        bottom: 12px;
+        background: #20241fbb;
+        color: #fff;
+        padding: 6px 9px;
+        font-size: 11px;
+        letter-spacing: 0.06em;
+      }
       .thumbs {
         display: flex;
         gap: 8px;
@@ -628,8 +659,9 @@
       <div class="eyebrow">Panel właściciela</div>
       <h2>Dodaj nowe ubranie</h2>
       <p class="note">
-        Dodaj zdjęcia osobno dla każdego koloru. Łącznie możesz wybrać maksymalnie 6 zdjęć.
-        Następnie zaznacz dostępne rozmiary i dodaj do 2 kolorów.
+        Dodaj kilka zdjęć osobno dla każdego koloru. Łącznie możesz wybrać maksymalnie 6 zdjęć,
+        a klient będzie mógł je przesuwać w galerii produktu. Następnie zaznacz dostępne rozmiary
+        i dodaj do 2 kolorów.
         Produkt zostanie zapisany w Firebase.
       </p>
       <form id="productForm">
@@ -647,8 +679,8 @@
           placeholder="Cena w zł"
           required
         />
-        <label class="upload-label" for="productImages1">Zdjęcia koloru 1 (maks. 6 łącznie)</label>
-        <input id="productImages1" type="file" accept="image/*" multiple required />
+        <label class="upload-label" for="productImages1">Zdjęcia koloru 1 (możesz wybrać kilka)</label>
+        <input id="productImages1" type="file" accept="image/*" multiple />
         <div class="size-picks">
           <strong>Wybierz dostępne rozmiary</strong>
           <label><input type="checkbox" name="productSize" value="XS" /> XS</label>
@@ -853,10 +885,31 @@
           : x[3] && x[3].length
             ? x[3]
             : [""];
-        $("productDetail").innerHTML = `<div class="product-detail"><div><img class="detail-main" id="detailImage" src="${images[selectedImageIndex]}" alt="${x[0]}"><div class="thumbs">${images.map((image, i) => `<button class="${i === selectedImageIndex ? "active" : ""}" onclick="selectProductImage(${i})"><img src="${image}" alt="Zdjęcie ${i + 1}"></button>`).join("")}</div></div><div><div class="eyebrow">${x[1]}</div><h2>${x[0]}</h2><div class="price">${money(x[2])}</div><div class="choice-title">Rozmiar</div><div class="choices">${sizes.map((size, i) => `<button class="choice size-choice${i === 0 ? " selected" : ""}" data-value="${size}" onclick="selectChoice(this, '.size-choice')">${size}</button>`).join("")}</div><div class="choice-title">Kolor</div><div class="choices">${colors.map((color, i) => `<button class="choice color-choice${i === selectedColorIndex ? " selected" : ""}" data-index="${i}" data-value="${color}" onclick="selectChoice(this, '.color-choice')">${color}</button>`).join("")}</div><button class="cta" onclick="addSelectedProduct()">Dodaj do koszyka</button></div></div>`;
+        selectedImageIndex = Math.min(selectedImageIndex, Math.max(images.length - 1, 0));
+        $("productDetail").innerHTML = `<div class="product-detail"><div><div class="gallery-stage"><img class="detail-main" id="detailImage" src="${images[selectedImageIndex]}" alt="${x[0]}"><button class="gallery-nav prev" type="button" aria-label="Poprzednie zdjęcie" onclick="moveProductImage(-1)" ${images.length < 2 ? "disabled" : ""}>‹</button><button class="gallery-nav next" type="button" aria-label="Następne zdjęcie" onclick="moveProductImage(1)" ${images.length < 2 ? "disabled" : ""}>›</button><span class="gallery-count">${selectedImageIndex + 1} / ${images.length}</span></div><div class="thumbs">${images.map((image, i) => `<button type="button" class="${i === selectedImageIndex ? "active" : ""}" onclick="selectProductImage(${i})"><img src="${image}" alt="Zdjęcie ${i + 1}"></button>`).join("")}</div></div><div><div class="eyebrow">${x[1]}</div><h2>${x[0]}</h2><div class="price">${money(x[2])}</div><div class="choice-title">Rozmiar</div><div class="choices">${sizes.map((size, i) => `<button class="choice size-choice${i === 0 ? " selected" : ""}" data-value="${size}" onclick="selectChoice(this, '.size-choice')">${size}</button>`).join("")}</div><div class="choice-title">Kolor</div><div class="choices">${colors.map((color, i) => `<button class="choice color-choice${i === selectedColorIndex ? " selected" : ""}" data-index="${i}" data-value="${color}" onclick="selectChoice(this, '.color-choice')">${color}</button>`).join("")}</div><button class="cta" onclick="addSelectedProduct()">Dodaj do koszyka</button></div></div>`;
+        const stage = document.querySelector(".gallery-stage");
+        if (stage && images.length > 1) {
+          let startX = 0;
+          stage.addEventListener("touchstart", (event) => {
+            startX = event.changedTouches[0].screenX;
+          }, { passive: true });
+          stage.addEventListener("touchend", (event) => {
+            const distance = event.changedTouches[0].screenX - startX;
+            if (Math.abs(distance) > 35) moveProductImage(distance > 0 ? -1 : 1);
+          }, { passive: true });
+        }
       }
       function selectProductImage(i) {
         selectedImageIndex = i;
+        renderProductDetail();
+      }
+      function moveProductImage(direction) {
+        const x = P[selectedProductIndex];
+        if (!x) return;
+        const entry = colorGallery(x)[selectedColorIndex];
+        const images = entry?.images?.length ? entry.images : x[3] || [];
+        if (images.length < 2) return;
+        selectedImageIndex = (selectedImageIndex + direction + images.length) % images.length;
         renderProductDetail();
       }
       function selectChoice(button, selector) {
@@ -878,7 +931,15 @@
       }
       function colorGallery(product) {
         const value = product?.[7];
-        return Array.isArray(value) ? value : Object.values(value || {});
+        const entries = Array.isArray(value) ? value : Object.values(value || {});
+        return entries
+          .filter((entry) => entry && typeof entry === "object")
+          .map((entry) => ({
+            color: entry.color || "",
+            images: Array.isArray(entry.images)
+              ? entry.images.filter(Boolean)
+              : [],
+          }));
       }
       function productImageForColor(product, color) {
         const colorEntry = colorGallery(product).find((entry) => entry.color === color);
@@ -1057,10 +1118,9 @@
           status.textContent = "Przesyłanie zdjęcia i zapisywanie w Firebase…";
           const files1 = Array.from($("productImages1").files || []);
           const files2 = Array.from($("productImages2").files || []);
-          const totalFiles = files1.length + files2.length;
-          if ((!editingProductKey && !files1.length) || totalFiles > 6)
-            throw new Error("Dodaj zdjęcia koloru 1 i maksymalnie 6 zdjęć łącznie.");
           const currentProduct = P.find((product) => product[8] === editingProductKey);
+          if (editingProductKey && !currentProduct)
+            throw new Error("Nie znaleziono produktu do aktualizacji. Odśwież stronę.");
           const gallery = editingProductImages?.colorImages || colorGallery(currentProduct);
           const images1 = files1.length
             ? await Promise.all(files1.map(readImageFile))
@@ -1068,16 +1128,20 @@
           const images2 = files2.length
             ? await Promise.all(files2.map(readImageFile))
             : gallery[1]?.images || [];
-          const images = images1.concat(images2);
+          if ((!editingProductKey && !files1.length) || !images1.length)
+            throw new Error("Dodaj co najmniej jedno zdjęcie koloru 1.");
           const color1 = $("productColor1").value.trim();
           const color2 = $("productColor2").value.trim();
           if (color2 && !images2.length)
             throw new Error("Dodaj zdjęcia także dla koloru 2 albo usuń jego nazwę.");
           if (files2.length && !color2)
             throw new Error("Podaj nazwę koloru 2 dla wybranych zdjęć.");
+          const finalImages2 = color2 ? images2 : [];
+          if (images1.length + finalImages2.length > 6)
+            throw new Error("Maksymalnie 6 zdjęć łącznie dla wszystkich kolorów.");
           const colorImages = [
             { color: color1, images: images1 },
-            ...(color2 ? [{ color: color2, images: images2 }] : []),
+            ...(color2 ? [{ color: color2, images: finalImages2 }] : []),
           ];
           const sizes = Array.from(
             document.querySelectorAll('input[name="productSize"]:checked'),
@@ -1092,7 +1156,7 @@
             name,
             category: $("productCategory").value,
             price,
-            images,
+            images: images1.concat(finalImages2),
             sizes,
             colors,
             colorImages,
