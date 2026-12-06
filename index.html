@@ -792,7 +792,8 @@
         document.querySelectorAll('input[name="productSize"]').forEach((input) => {
           input.checked = Boolean(x[5]?.includes(input.value));
         });
-        $("productImages").value = "";
+        $("productImages1").value = "";
+        $("productImages2").value = "";
         $("productSubmit").textContent = "Zapisz zmiany";
         $("cancelEdit").hidden = false;
         $("productStatus").textContent =
@@ -837,7 +838,7 @@
           ? x[5]
           : ["XS", "S", "M", "L", "XL", "XXL"];
         const colors = x[6] && x[6].length ? x[6] : ["Jeden kolor"];
-        const colorImages = x[7] && x[7].length ? x[7] : [];
+        const colorImages = colorGallery(x);
         const images = colorImages[selectedColorIndex]?.images?.length
           ? colorImages[selectedColorIndex].images
           : x[3] && x[3].length
@@ -861,11 +862,21 @@
       function addSelectedProduct() {
         const size = document.querySelector(".size-choice.selected")?.dataset.value || "Uniwersalny";
         const color = document.querySelector(".color-choice.selected")?.dataset.value || "Jeden kolor";
-        add(selectedProductIndex, size, color);
+        const product = P[selectedProductIndex];
+        const image = productImageForColor(product, color);
+        add(selectedProductIndex, size, color, image);
         $("productModal").classList.remove("open");
       }
-      function add(i, size, color) {
-        cart.push({ i, size, color });
+      function colorGallery(product) {
+        const value = product?.[7];
+        return Array.isArray(value) ? value : Object.values(value || {});
+      }
+      function productImageForColor(product, color) {
+        const colorEntry = colorGallery(product).find((entry) => entry.color === color);
+        return colorEntry?.images?.[0] || product?.[3]?.[0] || "";
+      }
+      function add(i, size, color, image) {
+        cart.push({ i, size, color, image: image || productImageForColor(P[i], color) });
         save();
         toast.classList.add("show");
         setTimeout(() => toast.classList.remove("show"), 1500);
@@ -882,20 +893,24 @@
           c[key] = c[key] || { ...item, n: 0 };
           c[key].n++;
         });
-        let a = Object.values(c).map((item) => ({ ...item, x: P[item.i] }));
+        let a = Object.values(c).map((item) => ({
+          ...item,
+          x: P[item.i],
+          image: item.image || productImageForColor(P[item.i], item.color),
+        }));
         count.textContent = cart.length;
         items.innerHTML = a.length
           ? a
               .map(
                 (o) =>
-                  `<div class="row"><img src="${o.x[3][0]}" alt=""><div><div class="cat">${o.x[1]}</div><h4>${o.x[0]}</h4><div class="note">Rozmiar: ${o.size}<br>Kolor: ${o.color}</div><strong>${money(o.x[2])}</strong><div class="qty"><button onclick="change(${o.i},${JSON.stringify(o.size)},${JSON.stringify(o.color)},-1)">−</button>${o.n}<button onclick="change(${o.i},${JSON.stringify(o.size)},${JSON.stringify(o.color)},1)">+</button></div></div></div>`,
+                  `<div class="row"><img src="${o.image}" alt="${o.color}"><div><div class="cat">${o.x[1]}</div><h4>${o.x[0]}</h4><div class="note">Rozmiar: ${o.size}<br>Kolor: ${o.color}</div><strong>${money(o.x[2])}</strong><div class="qty"><button onclick="change(${o.i},${JSON.stringify(o.size)},${JSON.stringify(o.color)},-1)">−</button>${o.n}<button onclick="change(${o.i},${JSON.stringify(o.size)},${JSON.stringify(o.color)},1)">+</button></div></div></div>`,
               )
               .join("")
           : '<p class="note">Koszyk jest pusty.</p>';
         sum.textContent = money(a.reduce((t, o) => t + o.x[2] * o.n, 0));
       }
       function change(i, size, color, d) {
-        if (d > 0) cart.push({ i: +i, size, color });
+        if (d > 0) add(+i, size, color, productImageForColor(P[+i], color));
         else {
           let n = cart.findIndex((item) => item.i === +i && item.size === size && item.color === color);
           if (n > -1) cart.splice(n, 1);
@@ -1037,12 +1052,13 @@
           if ((!editingProductKey && !files1.length) || totalFiles > 6)
             throw new Error("Dodaj zdjęcia koloru 1 i maksymalnie 6 zdjęć łącznie.");
           const currentProduct = P.find((product) => product[8] === editingProductKey);
+          const gallery = colorGallery(currentProduct);
           const images1 = files1.length
             ? await Promise.all(files1.map(readImageFile))
-            : currentProduct?.[7]?.[0]?.images || currentProduct?.[3] || [];
+            : gallery[0]?.images || currentProduct?.[3] || [];
           const images2 = files2.length
             ? await Promise.all(files2.map(readImageFile))
-            : currentProduct?.[7]?.[1]?.images || [];
+            : gallery[1]?.images || [];
           const images = images1.concat(images2);
           const color1 = $("productColor1").value.trim();
           const color2 = $("productColor2").value.trim();
