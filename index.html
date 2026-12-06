@@ -1343,7 +1343,26 @@
       function openCart() {
         document.getElementById("drawer").classList.add("open");
       }
-      function openOrderForm() {
+      let customerProfile = null;
+      async function loadCustomerProfile() {
+        if (!firebaseUser || !window.wayneLoadProfile) return;
+        try {
+          customerProfile = await window.wayneLoadProfile();
+        } catch (e) {
+          customerProfile = null;
+        }
+      }
+      function fillOrderFromProfile() {
+        if (!customerProfile) return;
+        const fullName = [customerProfile.firstName, customerProfile.lastName]
+          .filter(Boolean)
+          .join(" ");
+        if (fullName) $("orderName").value = fullName;
+        const email = customerProfile.email || firebaseUser?.email;
+        if (email) $("orderEmail").value = email;
+        if (customerProfile.phone) $("orderPhone").value = customerProfile.phone;
+      }
+      async function openOrderForm() {
         if (!cart.length) {
           toast.textContent = "Koszyk jest pusty";
           toast.classList.add("show");
@@ -1353,6 +1372,8 @@
           }, 1800);
           return;
         }
+        if (firebaseUser && !customerProfile) await loadCustomerProfile();
+        fillOrderFromProfile();
         drawerBox.classList.remove("open");
         orderModal.classList.add("open");
         $("orderName").focus();
@@ -1372,6 +1393,7 @@
       const isOwnerUser = (user = firebaseUser) =>
         Boolean(user?.email && user.email.toLowerCase() === "admin@wayne.pl");
       function syncCartForUser(user) {
+        customerProfile = null;
         const token = ++cartSyncToken;
         const guestCart = cartOwnerUid ? [] : cart.slice();
         cartOwnerUid = user?.uid || null;
@@ -1835,6 +1857,12 @@
         window.wayneSaveCart = async (value) => {
           const user = auth.currentUser;
           if (user) await set(ref(database, `carts/${user.uid}`), value);
+        };
+        window.wayneLoadProfile = async () => {
+          const user = auth.currentUser;
+          if (!user) return null;
+          const snapshot = await get(ref(database, `users/${user.uid}`));
+          return snapshot.val() || null;
         };
         window.wayneSaveProduct = async (product) => {
           const productRef = push(ref(database, "products"));
