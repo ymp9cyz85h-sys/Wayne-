@@ -643,7 +643,8 @@
         margin-top: 28px;
         padding-top: 22px;
       }
-      .admin-access[hidden] {
+      .admin-access[hidden],
+      .admin-access-content[hidden] {
         display: none;
       }
       .order-card {
@@ -849,15 +850,20 @@
       </form>
       <p class="note" id="productStatus"></p>
       <div class="admin-access" id="adminAccessPanel" hidden>
-        <div class="eyebrow">Uprawnienia</div>
-        <h3>Dodaj administratora</h3>
-        <p class="note">Wpisz e-mail osoby, która ma już konto lub utworzy je w sklepie. Po ponownym zalogowaniu zobaczy panel administracyjny.</p>
-        <form id="adminForm">
-          <input id="adminEmail" type="email" placeholder="E-mail administratora" required />
-          <button class="admin-edit" type="submit">Dodaj dostęp</button>
-        </form>
-        <p class="note" id="adminStatus"></p>
-        <div id="adminList"><p class="note">Ładowanie administratorów…</p></div>
+        <div style="display: flex; justify-content: space-between; align-items: center; gap: 12px">
+          <div class="eyebrow">Uprawnienia</div>
+          <button class="admin-edit" id="toggleAdminAccess" type="button">Ukryj</button>
+        </div>
+        <div class="admin-access-content" id="adminAccessContent">
+          <h3>Dodaj administratora</h3>
+          <p class="note">Wpisz e-mail osoby, która ma już konto lub utworzy je w sklepie. Po ponownym zalogowaniu zobaczy panel administracyjny.</p>
+          <form id="adminForm">
+            <input id="adminEmail" type="email" placeholder="E-mail administratora" required />
+            <button class="admin-edit" type="submit">Dodaj dostęp</button>
+          </form>
+          <p class="note" id="adminStatus"></p>
+          <div id="adminList"><p class="note">Ładowanie administratorów…</p></div>
+        </div>
       </div>
       <div class="admin-products">
         <div class="eyebrow">Zarządzaj katalogiem</div>
@@ -1586,6 +1592,11 @@
           list.innerHTML = '<p class="note">Nie udało się pobrać listy administratorów.</p>';
         }
       }
+      $("toggleAdminAccess").addEventListener("click", () => {
+        const content = $("adminAccessContent");
+        content.hidden = !content.hidden;
+        $("toggleAdminAccess").textContent = content.hidden ? "Pokaż" : "Ukryj";
+      });
       $("adminList").addEventListener("click", async (event) => {
         const button = event.target.closest("[data-remove-admin]");
         if (!button) return;
