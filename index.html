@@ -808,9 +808,9 @@
       <div class="eyebrow">Panel właściciela</div>
       <div class="owner-section-header">
         <h2>Dodaj nowe ubranie</h2>
-        <button class="admin-edit" type="button" data-toggle-section="productSectionContent">Ukryj</button>
+        <button class="admin-edit" type="button" data-toggle-section="productSectionContent">Pokaż</button>
       </div>
-      <div class="owner-section-content" id="productSectionContent">
+      <div class="owner-section-content" id="productSectionContent" hidden>
       <p class="note">
         Dodaj kilka zdjęć osobno dla każdego koloru. Możesz wybrać je naraz albo kliknąć wybór
         plików kilka razy — zdjęcia będą dopisywane do listy. Łącznie możesz wybrać maksymalnie
@@ -869,9 +869,9 @@
       <div class="admin-access" id="adminAccessPanel" hidden>
         <div style="display: flex; justify-content: space-between; align-items: center; gap: 12px">
           <div class="eyebrow">Uprawnienia</div>
-          <button class="admin-edit" id="toggleAdminAccess" type="button">Ukryj</button>
+          <button class="admin-edit" id="toggleAdminAccess" type="button">Pokaż</button>
         </div>
-        <div class="admin-access-content" id="adminAccessContent">
+        <div class="admin-access-content" id="adminAccessContent" hidden>
           <h3>Dodaj administratora</h3>
           <p class="note">Wpisz e-mail osoby zarejestrowanej w sklepie. System sprawdzi konto i odrzuci losowy, nieistniejący adres.</p>
           <form id="adminForm">
@@ -885,9 +885,9 @@
       <div class="admin-products owner-section">
         <div class="owner-section-header">
           <div class="eyebrow">Zarządzaj katalogiem</div>
-          <button class="admin-edit" type="button" data-toggle-section="catalogSectionContent">Ukryj</button>
+          <button class="admin-edit" type="button" data-toggle-section="catalogSectionContent">Pokaż</button>
         </div>
-        <div class="owner-section-content" id="catalogSectionContent">
+        <div class="owner-section-content" id="catalogSectionContent" hidden>
           <h3>Wszystkie ubrania</h3>
           <div id="adminProducts"><p class="note">Ładowanie produktów z Firebase…</p></div>
         </div>
@@ -895,9 +895,9 @@
       <div class="admin-orders owner-section">
         <div class="owner-section-header">
           <div class="eyebrow">Sprzedaż</div>
-          <button class="admin-edit" type="button" data-toggle-section="salesSectionContent">Ukryj</button>
+          <button class="admin-edit" type="button" data-toggle-section="salesSectionContent">Pokaż</button>
         </div>
-        <div class="owner-section-content" id="salesSectionContent">
+        <div class="owner-section-content" id="salesSectionContent" hidden>
           <h3>Zamówienia klientów</h3>
           <div id="adminOrders"><p class="note">Ładowanie zamówień z Firebase…</p></div>
         </div>
