@@ -856,9 +856,11 @@
         </div>
         <div class="admin-access-content" id="adminAccessContent">
           <h3>Dodaj administratora</h3>
-          <p class="note">Wpisz e-mail osoby, która ma już konto lub utworzy je w sklepie. Po ponownym zalogowaniu zobaczy panel administracyjny.</p>
+          <p class="note">Wybierz tylko osobę, która ma już utworzone konto w sklepie. Po ponownym zalogowaniu zobaczy panel administracyjny.</p>
           <form id="adminForm">
-            <input id="adminEmail" type="email" placeholder="E-mail administratora" required />
+            <select id="adminEmail" required>
+              <option value="">Wybierz zarejestrowanego użytkownika</option>
+            </select>
             <button class="admin-edit" type="submit">Dodaj dostęp</button>
           </form>
           <p class="note" id="adminStatus"></p>
@@ -1585,6 +1587,15 @@
         if (!list || !isPrimaryOwner() || !window.wayneListAdmins) return;
         try {
           const admins = await window.wayneListAdmins();
+          const registeredUsers = await window.wayneListRegisteredUsers();
+          const adminEmails = new Set(admins.map((admin) => admin.email.toLowerCase()));
+          const select = $("adminEmail");
+          const availableUsers = registeredUsers.filter((user) =>
+            user.email.toLowerCase() !== "admin@wayne.pl" && !adminEmails.has(user.email.toLowerCase()),
+          );
+          select.innerHTML = '<option value="">Wybierz zarejestrowanego użytkownika</option>' + availableUsers
+            .map((user) => `<option value="${escapeHtml(user.email)}">${escapeHtml(user.name || user.email)} — ${escapeHtml(user.email)}</option>`)
+            .join("");
           list.innerHTML = admins.length
             ? admins.map((admin) => `<div class="admin-product-row"><div><strong>${escapeHtml(admin.email)}</strong><span class="note">Dodatkowy administrator</span></div><button class="admin-delete" type="button" data-remove-admin="${encodeURIComponent(admin.email)}">Usuń dostęp</button></div>`).join("")
             : '<p class="note">Nie dodano jeszcze dodatkowych administratorów.</p>';
@@ -1937,9 +1948,21 @@
           const snapshot = await get(ref(database, `admins/${adminKey(email)}`));
           return Boolean(snapshot.val());
         };
+        window.wayneListRegisteredUsers = async () => {
+          const snapshot = await get(ref(database, "users"));
+          return Object.values(snapshot.val() || {})
+            .filter((user) => user?.email)
+            .map((user) => ({
+              email: user.email.toLowerCase(),
+              name: [user.firstName, user.lastName].filter(Boolean).join(" "),
+            }));
+        };
         window.wayneAddAdmin = async (email) => {
           if (!auth.currentUser || auth.currentUser.email.toLowerCase() !== "admin@wayne.pl")
             throw new Error("Tylko główny właściciel może dodawać administratorów.");
+          const registeredUsers = await window.wayneListRegisteredUsers();
+          if (!registeredUsers.some((user) => user.email === email.toLowerCase()))
+            throw new Error("Możesz dodać tylko osobę z utworzonym kontem w sklepie.");
           await set(ref(database, `admins/${adminKey(email)}`), {
             email: email.toLowerCase(),
             addedAt: Date.now(),
