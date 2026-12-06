@@ -561,6 +561,17 @@
         padding: 8px;
         background: #fff;
       }
+      .order-delete {
+        border: 1px solid #a84b42;
+        color: #a84b42;
+        background: transparent;
+        padding: 8px 11px;
+        margin-left: 6px;
+      }
+      .order-delete:disabled {
+        opacity: 0.35;
+        cursor: not-allowed;
+      }
       .order-items {
         border-top: 1px solid var(--l);
         margin-top: 12px;
@@ -895,7 +906,9 @@
             ? new Date(order.createdAt).toLocaleString("pl-PL")
             : "brak daty";
           const items = Array.isArray(order.items) ? order.items : [];
-          return `<article class="order-card"><div class="order-head"><div><strong>Zamówienie #${escapeHtml(order.key)}</strong><span class="note">${escapeHtml(date)} · ${escapeHtml(order.customer?.name)}</span></div><select class="order-status" onchange="updateOrderStatus('${escapeHtml(order.key)}', this.value)"><option ${order.status === "Nowe" ? "selected" : ""}>Nowe</option><option ${order.status === "W realizacji" ? "selected" : ""}>W realizacji</option><option ${order.status === "Wysłane" ? "selected" : ""}>Wysłane</option><option ${order.status === "Zakończone" ? "selected" : ""}>Zakończone</option><option ${order.status === "Anulowane" ? "selected" : ""}>Anulowane</option></select></div><p class="note">${escapeHtml(order.customer?.email)} · ${escapeHtml(order.customer?.phone)}<br>${escapeHtml(order.customer?.address)}, ${escapeHtml(order.customer?.postal)} ${escapeHtml(order.customer?.city)}${order.customer?.note ? `<br>Uwagi: ${escapeHtml(order.customer.note)}` : ""}</p><div class="order-items">${items.map((item) => `<p>${escapeHtml(item.name)} · ${escapeHtml(item.size)} · ${escapeHtml(item.color)} × ${Number(item.quantity) || 0} — ${money(Number(item.unitPrice) * Number(item.quantity))}</p>`).join("")}<strong>Suma: ${money(Number(order.total) || 0)}</strong></div></article>`;
+          const status = order.status || "Nowe";
+          const canDelete = status === "Gotowe" || status === "Zakończone";
+          return `<article class="order-card"><div class="order-head"><div><strong>Zamówienie #${escapeHtml(order.key)}</strong><span class="note">${escapeHtml(date)} · ${escapeHtml(order.customer?.name)}</span></div><div><select class="order-status" onchange="updateOrderStatus('${escapeHtml(order.key)}', this.value)"><option ${status === "Nowe" ? "selected" : ""}>Nowe</option><option ${status === "W realizacji" ? "selected" : ""}>W realizacji</option><option ${status === "Gotowe" ? "selected" : ""}>Gotowe</option><option ${status === "Wysłane" ? "selected" : ""}>Wysłane</option><option ${status === "Zakończone" ? "selected" : ""}>Zakończone</option><option ${status === "Anulowane" ? "selected" : ""}>Anulowane</option></select><button class="order-delete" type="button" onclick="deleteOrder('${escapeHtml(order.key)}')" ${canDelete ? "" : "disabled"}>Usuń</button></div></div><p class="note">${escapeHtml(order.customer?.email)} · ${escapeHtml(order.customer?.phone)}<br>${escapeHtml(order.customer?.address)}, ${escapeHtml(order.customer?.postal)} ${escapeHtml(order.customer?.city)}${order.customer?.note ? `<br>Uwagi: ${escapeHtml(order.customer.note)}` : ""}</p><div class="order-items">${items.map((item) => `<p>${escapeHtml(item.name)} · ${escapeHtml(item.size)} · ${escapeHtml(item.color)} × ${Number(item.quantity) || 0} — ${money(Number(item.unitPrice) * Number(item.quantity))}</p>`).join("")}<strong>Suma: ${money(Number(order.total) || 0)}</strong></div></article>`;
         }).join("");
       }
       async function updateOrderStatus(key, status) {
@@ -904,6 +917,17 @@
           await window.wayneUpdateOrderStatus(key, status);
         } catch (error) {
           $("productStatus").textContent = error.message || "Nie udało się zmienić statusu zamówienia.";
+        }
+      }
+      async function deleteOrder(key) {
+        const order = orders.find((item) => item.key === key);
+        if (!order || !(order.status === "Gotowe" || order.status === "Zakończone")) return;
+        if (!window.confirm("Usunąć to gotowe zamówienie z bazy Firebase?")) return;
+        try {
+          await window.wayneFirebaseReady;
+          await window.wayneDeleteOrder(key);
+        } catch (error) {
+          $("productStatus").textContent = error.message || "Nie udało się usunąć zamówienia.";
         }
       }
       function startEditProduct(i) {
@@ -1496,6 +1520,9 @@
             status,
             updatedAt: Date.now(),
           });
+        };
+        window.wayneDeleteOrder = async (key) => {
+          await remove(ref(database, `orders/${key}`));
         };
         onValue(
           ref(database, "products"),
