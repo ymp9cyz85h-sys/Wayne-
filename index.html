@@ -856,11 +856,9 @@
         </div>
         <div class="admin-access-content" id="adminAccessContent">
           <h3>Dodaj administratora</h3>
-          <p class="note">Wybierz tylko osobę, która ma już utworzone konto w sklepie. Po ponownym zalogowaniu zobaczy panel administracyjny.</p>
+          <p class="note">Wpisz e-mail osoby zarejestrowanej w sklepie. System sprawdzi konto i odrzuci losowy, nieistniejący adres.</p>
           <form id="adminForm">
-            <select id="adminEmail" required>
-              <option value="">Wybierz zarejestrowanego użytkownika</option>
-            </select>
+            <input id="adminEmail" type="email" placeholder="Wpisz e-mail zarejestrowanej osoby" required />
             <button class="admin-edit" type="submit">Dodaj dostęp</button>
           </form>
           <p class="note" id="adminStatus"></p>
@@ -1587,15 +1585,6 @@
         if (!list || !isPrimaryOwner() || !window.wayneListAdmins) return;
         try {
           const admins = await window.wayneListAdmins();
-          const registeredUsers = await window.wayneListRegisteredUsers();
-          const adminEmails = new Set(admins.map((admin) => admin.email.toLowerCase()));
-          const select = $("adminEmail");
-          const availableUsers = registeredUsers.filter((user) =>
-            user.email.toLowerCase() !== "admin@wayne.pl" && !adminEmails.has(user.email.toLowerCase()),
-          );
-          select.innerHTML = '<option value="">Wybierz zarejestrowanego użytkownika</option>' + availableUsers
-            .map((user) => `<option value="${escapeHtml(user.email)}">${escapeHtml(user.name || user.email)} — ${escapeHtml(user.email)}</option>`)
-            .join("");
           list.innerHTML = admins.length
             ? admins.map((admin) => `<div class="admin-product-row"><div><strong>${escapeHtml(admin.email)}</strong><span class="note">Dodatkowy administrator</span></div><button class="admin-delete" type="button" data-remove-admin="${encodeURIComponent(admin.email)}">Usuń dostęp</button></div>`).join("")
             : '<p class="note">Nie dodano jeszcze dodatkowych administratorów.</p>';
