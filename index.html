@@ -341,6 +341,35 @@
         width: 100%;
         margin-top: 8px;
       }
+      .owner-panel {
+        display: none;
+        background: #fbfaf7;
+        border: 1px solid var(--l);
+        padding: 24px;
+        margin: 30px 0;
+      }
+      .owner-panel.open {
+        display: block;
+      }
+      .owner-panel form {
+        display: grid;
+        grid-template-columns: repeat(2, 1fr);
+        gap: 12px;
+      }
+      .owner-panel input,
+      .owner-panel select {
+        border: 1px solid var(--l);
+        padding: 12px;
+        background: white;
+      }
+      .owner-panel button {
+        margin-top: 4px;
+      }
+      @media (max-width: 600px) {
+        .owner-panel form {
+          grid-template-columns: 1fr;
+        }
+      }
       .toast {
         position: fixed;
         bottom: 22px;
@@ -411,6 +440,18 @@
         >
           Odkryj kolekcję
         </button>
+        <button
+          class="cta"
+          style="
+            margin-left: 10px;
+            background: transparent;
+            color: var(--i);
+            border: 1px solid var(--i);
+          "
+          onclick="openLogin()"
+        >
+          Panel właściciela
+        </button>
       </div>
       <div class="heroimg"></div>
     </section>
@@ -440,6 +481,37 @@
       </div>
       <div class="grid" id="products"></div>
     </main>
+    <section class="owner-panel" id="ownerPanel">
+      <div class="eyebrow">Panel właściciela</div>
+      <h2>Dodaj nowe ubranie</h2>
+      <p class="note">
+        Produkt zapisze się lokalnie w tej przeglądarce i pojawi w katalogu.
+      </p>
+      <form id="productForm">
+        <input id="productName" placeholder="Nazwa produktu" required />
+        <select id="productCategory">
+          <option>Damskie</option>
+          <option>Męskie</option>
+          <option>Unisex</option>
+        </select>
+        <input
+          id="productPrice"
+          type="number"
+          min="1"
+          step="0.01"
+          placeholder="Cena w zł"
+          required
+        />
+        <input
+          id="productImage"
+          type="url"
+          placeholder="Adres zdjęcia HTTPS (opcjonalnie)"
+        />
+        <input id="productBadge" placeholder="Etykieta, np. Nowość" />
+        <button class="cta" type="submit">Dodaj produkt</button>
+      </form>
+      <p class="note" id="productStatus"></p>
+    </section>
     <footer class="footer" id="kontakt">
       <div>
         <h2>WAYNE</h2>
@@ -500,7 +572,7 @@
     </div>
     <div class="toast" id="toast">Dodano do koszyka</div>
     <script>
-      const P = [
+      let P = [
         [
           "Marynarka o swobodnym kroju",
           "Damskie",
@@ -560,8 +632,29 @@
       ];
       let f = "Wszystkie",
         cart = [],
+        savedProducts = [],
         money = (n) =>
           n.toLocaleString("pl-PL", { style: "currency", currency: "PLN" });
+      function readProducts() {
+        try {
+          const saved = JSON.parse(
+            window.localStorage.getItem("wayne-products") || "[]",
+          );
+          return Array.isArray(saved) ? saved : [];
+        } catch (e) {
+          return [];
+        }
+      }
+      savedProducts = readProducts();
+      P.push(...savedProducts);
+      function saveProducts() {
+        try {
+          window.localStorage.setItem(
+            "wayne-products",
+            JSON.stringify(savedProducts),
+          );
+        } catch (e) {}
+      }
       function render() {
         let q = search.value.toLowerCase(),
           s = sort.value,
@@ -677,17 +770,100 @@
       });
       $("loginForm").addEventListener("submit", (e) => {
         e.preventDefault();
-        localStorage.setItem("wayne-demo-owner", "1");
+        if (
+          $("loginName").value !== "wayne" ||
+          $("loginPass").value !== "wayne123"
+        ) {
+          $("loginStatus").textContent =
+            "Nieprawidłowy login lub hasło. Użyj: wayne / wayne123";
+          return;
+        }
+        try {
+          localStorage.setItem("wayne-demo-owner", "1");
+        } catch (e) {}
         $("loginStatus").textContent =
-          "Zalogowano demonstracyjnie. Bezpieczne logowanie wymaga backendu.";
+          "Zalogowano. Otwieram panel właściciela.";
         loginButton.textContent = "Panel właściciela";
-        setTimeout(() => loginModal.classList.remove("open"), 1800);
+        setTimeout(() => {
+          loginModal.classList.remove("open");
+          $("ownerPanel").classList.add("open");
+          $("ownerPanel").scrollIntoView({ behavior: "smooth" });
+        }, 700);
+      });
+      $("productForm").addEventListener("submit", (e) => {
+        e.preventDefault();
+        const product = [
+          $("productName").value.trim(),
+          $("productCategory").value,
+          Number($("productPrice").value),
+          $("productImage").value.trim() ||
+            "https://images.unsplash.com/photo-1529139574466-a303027c1d8b?auto=format&fit=crop&w=700&q=80",
+          $("productBadge").value.trim(),
+        ];
+        if (!product[0] || !product[2] || product[2] < 1) return;
+        savedProducts.push(product);
+        P.push(product);
+        saveProducts();
+        render();
+        if (window.wayneSaveProduct) {
+          window
+            .wayneSaveProduct(product)
+            .then(() => {
+              $("productStatus").textContent =
+                "Produkt dodany lokalnie i zapisany w Firebase.";
+            })
+            .catch(() => {
+              $("productStatus").textContent =
+                "Produkt dodany lokalnie. Firebase odrzucił zapis — sprawdź reguły bazy.";
+            });
+        }
+        e.target.reset();
+        $("productStatus").textContent ||= "Produkt został dodany do katalogu.";
       });
       try {
         if (window.localStorage.getItem("wayne-demo-owner"))
           loginButton.textContent = "Panel właściciela";
       } catch (e) {}
       render();
+    </script>
+
+    <script type="module">
+      import { initializeApp } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-app.js";
+      import {
+        getDatabase,
+        ref,
+        push,
+        set,
+      } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-database.js";
+
+      const firebaseConfig = {
+        apiKey: "AIzaSyBPVszOeOK_0sgBX9I-F1N-2utyknHHcEY",
+        authDomain: "wayne-a6808.firebaseapp.com",
+        databaseURL: "https://wayne-a6808-default-rtdb.firebaseio.com",
+        projectId: "wayne-a6808",
+        storageBucket: "wayne-a6808.firebasestorage.app",
+        messagingSenderId: "245978659233",
+        appId: "1:245978659233:web:5f0cad8290941b348c33e0",
+        measurementId: "G-HPZMZRSHYS",
+      };
+
+      try {
+        const app = initializeApp(firebaseConfig);
+        const database = getDatabase(app);
+        window.wayneSaveProduct = async (product) => {
+          const productRef = push(ref(database, "products"));
+          await set(productRef, {
+            name: product[0],
+            category: product[1],
+            price: product[2],
+            image: product[3],
+            badge: product[4] || "",
+            createdAt: Date.now(),
+          });
+        };
+      } catch (error) {
+        console.warn("Firebase nie został zainicjalizowany.", error);
+      }
     </script>
   </body>
 </html>
