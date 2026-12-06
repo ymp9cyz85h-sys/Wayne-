@@ -219,6 +219,75 @@
         background: var(--i);
         color: #fff;
       }
+      .product-box {
+        max-width: 820px;
+        max-height: 92vh;
+        overflow: auto;
+      }
+      .product-detail {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 26px;
+      }
+      .detail-main {
+        width: 100%;
+        aspect-ratio: 0.82;
+        object-fit: cover;
+        background: #e4e2da;
+      }
+      .thumbs {
+        display: flex;
+        gap: 8px;
+        overflow-x: auto;
+        margin-top: 10px;
+      }
+      .thumbs button {
+        border: 1px solid var(--l);
+        background: white;
+        padding: 0;
+        width: 58px;
+        height: 70px;
+        flex: 0 0 auto;
+      }
+      .thumbs button.active {
+        border: 2px solid var(--i);
+      }
+      .thumbs img {
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+      }
+      .choice-title {
+        font-size: 11px;
+        letter-spacing: 0.12em;
+        text-transform: uppercase;
+        color: var(--m);
+        margin: 20px 0 8px;
+      }
+      .choices {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+      }
+      .choice {
+        border: 1px solid var(--l);
+        background: white;
+        padding: 10px 14px;
+      }
+      .choice.selected {
+        background: var(--i);
+        color: white;
+        border-color: var(--i);
+      }
+      .product-box .cta {
+        width: 100%;
+        margin-top: 24px;
+      }
+      @media (max-width: 650px) {
+        .product-detail {
+          grid-template-columns: 1fr;
+        }
+      }
       .footer {
         background: var(--i);
         color: #e9e8df;
@@ -365,6 +434,9 @@
         padding: 12px;
         background: white;
       }
+      .owner-panel input[type="file"] {
+        padding: 9px;
+      }
       .owner-panel button {
         margin-top: 4px;
       }
@@ -491,7 +563,8 @@
       <div class="eyebrow">Panel właściciela</div>
       <h2>Dodaj nowe ubranie</h2>
       <p class="note">
-        Produkt zostanie zapisany w Firebase i będzie widoczny po odświeżeniu strony.
+        Wybierz maksymalnie 6 zdjęć, rozmiary oddziel przecinkami i dodaj do 2 kolorów.
+        Produkt zostanie zapisany w Firebase.
       </p>
       <form id="productForm">
         <input id="productName" placeholder="Nazwa produktu" required />
@@ -508,7 +581,10 @@
           placeholder="Cena w zł"
           required
         />
-        <input id="productImage" type="file" accept="image/*" required />
+        <input id="productImages" type="file" accept="image/*" multiple required />
+        <input id="productSizes" placeholder="Rozmiary, np. S, M, L" required />
+        <input id="productColor1" placeholder="Kolor 1, np. Czarny" required />
+        <input id="productColor2" placeholder="Kolor 2, np. Beżowy (opcjonalnie)" />
         <input id="productBadge" placeholder="Etykieta, np. Nowość" />
         <button class="cta" type="submit">Dodaj produkt</button>
       </form>
@@ -550,6 +626,15 @@
         są przechowywane w Firebase Realtime Database.
       </p>
     </aside>
+    <div class="modal" id="productModal">
+      <div class="modalbox product-box">
+        <div style="display: flex; justify-content: space-between">
+          <h2>Wybierz wariant</h2>
+          <button class="close" id="productClose">×</button>
+        </div>
+        <div id="productDetail"></div>
+      </div>
+    </div>
     <div class="modal" id="loginModal">
       <div class="modalbox">
         <div style="display: flex; justify-content: space-between">
@@ -557,8 +642,7 @@
           <button class="close" id="loginClose">×</button>
         </div>
         <p class="note">
-          Wersja GitHub Pages ma tylko demonstracyjne logowanie lokalne. Nie
-          wpisuj prawdziwego hasła.
+          To demonstracyjne logowanie właściciela. Użyj loginu wayne i hasła wayne123.
         </p>
         <form id="loginForm">
           <input id="loginName" placeholder="Login" required /><input
@@ -594,7 +678,7 @@
           a
             .map(
               (x, i) =>
-                `<article class="card"><div class="photo"><img loading="lazy" src="${x[3]}" alt="${x[0]}"></div>${x[4] ? `<div class="badge">${x[4]}</div>` : ""}<div class="body"><div class="cat">${x[1]}</div><h3>${x[0]}</h3><div class="price">${money(x[2])}</div><button class="add" onclick="add(${P.indexOf(x)})">Dodaj do koszyka</button></div></article>`,
+                `<article class="card" onclick="openProduct(${P.indexOf(x)})"><div class="photo"><img loading="lazy" src="${x[3][0]}" alt="${x[0]}"></div>${x[4] ? `<div class="badge">${x[4]}</div>` : ""}<div class="body"><div class="cat">${x[1]}</div><h3>${x[0]}</h3><div class="price">${money(x[2])}</div><button class="add" onclick="event.stopPropagation();openProduct(${P.indexOf(x)})">Wybierz rozmiar i kolor</button></div></article>`,
             )
             .join("") ||
           '<div style="grid-column:1/-1;text-align:center;padding:60px">Nie znaleziono produktów.</div>';
@@ -603,8 +687,38 @@
           .forEach((b) => b.classList.toggle("active", b.dataset.f === f));
         update();
       }
-      function add(i) {
-        cart.push(i);
+      let selectedProductIndex = null;
+      let selectedImageIndex = 0;
+      function openProduct(i) {
+        selectedProductIndex = i;
+        selectedImageIndex = 0;
+        renderProductDetail();
+        $("productModal").classList.add("open");
+      }
+      function renderProductDetail() {
+        const x = P[selectedProductIndex];
+        if (!x) return;
+        const sizes = x[5] && x[5].length ? x[5] : ["Uniwersalny"];
+        const colors = x[6] && x[6].length ? x[6] : ["Jeden kolor"];
+        const images = x[3] && x[3].length ? x[3] : [""];
+        $("productDetail").innerHTML = `<div class="product-detail"><div><img class="detail-main" id="detailImage" src="${images[selectedImageIndex]}" alt="${x[0]}"><div class="thumbs">${images.map((image, i) => `<button class="${i === selectedImageIndex ? "active" : ""}" onclick="selectProductImage(${i})"><img src="${image}" alt="Zdjęcie ${i + 1}"></button>`).join("")}</div></div><div><div class="eyebrow">${x[1]}</div><h2>${x[0]}</h2><div class="price">${money(x[2])}</div><div class="choice-title">Rozmiar</div><div class="choices">${sizes.map((size, i) => `<button class="choice size-choice${i === 0 ? " selected" : ""}" data-value="${size}" onclick="selectChoice(this, '.size-choice')">${size}</button>`).join("")}</div><div class="choice-title">Kolor</div><div class="choices">${colors.map((color, i) => `<button class="choice color-choice${i === 0 ? " selected" : ""}" data-value="${color}" onclick="selectChoice(this, '.color-choice')">${color}</button>`).join("")}</div><button class="cta" onclick="addSelectedProduct()">Dodaj do koszyka</button></div></div>`;
+      }
+      function selectProductImage(i) {
+        selectedImageIndex = i;
+        renderProductDetail();
+      }
+      function selectChoice(button, selector) {
+        document.querySelectorAll(selector).forEach((item) => item.classList.remove("selected"));
+        button.classList.add("selected");
+      }
+      function addSelectedProduct() {
+        const size = document.querySelector(".size-choice.selected")?.dataset.value || "Uniwersalny";
+        const color = document.querySelector(".color-choice.selected")?.dataset.value || "Jeden kolor";
+        add(selectedProductIndex, size, color);
+        $("productModal").classList.remove("open");
+      }
+      function add(i, size, color) {
+        cart.push({ i, size, color });
         save();
         toast.classList.add("show");
         setTimeout(() => toast.classList.remove("show"), 1500);
@@ -615,23 +729,28 @@
       }
       function update() {
         let c = {};
-        cart.forEach((i) => (c[i] = (c[i] || 0) + 1));
-        let a = Object.entries(c).map(([i, n]) => ({ x: P[i], i, n }));
+        cart = cart.filter((item) => P[item.i]);
+        cart.forEach((item) => {
+          const key = `${item.i}|${item.size}|${item.color}`;
+          c[key] = c[key] || { ...item, n: 0 };
+          c[key].n++;
+        });
+        let a = Object.values(c).map((item) => ({ ...item, x: P[item.i] }));
         count.textContent = cart.length;
         items.innerHTML = a.length
           ? a
               .map(
                 (o) =>
-                  `<div class="row"><img src="${o.x[3]}" alt=""><div><div class="cat">${o.x[1]}</div><h4>${o.x[0]}</h4><strong>${money(o.x[2])}</strong><div class="qty"><button onclick="change(${o.i},-1)">−</button>${o.n}<button onclick="change(${o.i},1)">+</button></div></div></div>`,
+                  `<div class="row"><img src="${o.x[3][0]}" alt=""><div><div class="cat">${o.x[1]}</div><h4>${o.x[0]}</h4><div class="note">Rozmiar: ${o.size}<br>Kolor: ${o.color}</div><strong>${money(o.x[2])}</strong><div class="qty"><button onclick="change(${o.i},${JSON.stringify(o.size)},${JSON.stringify(o.color)},-1)">−</button>${o.n}<button onclick="change(${o.i},${JSON.stringify(o.size)},${JSON.stringify(o.color)},1)">+</button></div></div></div>`,
               )
               .join("")
           : '<p class="note">Koszyk jest pusty.</p>';
         sum.textContent = money(a.reduce((t, o) => t + o.x[2] * o.n, 0));
       }
-      function change(i, d) {
-        if (d > 0) cart.push(+i);
+      function change(i, size, color, d) {
+        if (d > 0) cart.push({ i: +i, size, color });
         else {
-          let n = cart.indexOf(+i);
+          let n = cart.findIndex((item) => item.i === +i && item.size === size && item.color === color);
           if (n > -1) cart.splice(n, 1);
         }
         save();
@@ -641,7 +760,15 @@
           const x = JSON.parse(
             window.localStorage.getItem("wayne-cart") || "[]",
           );
-          return Array.isArray(x) ? x : [];
+          return Array.isArray(x)
+            ? x
+                .map((item) =>
+                  typeof item === "number"
+                    ? { i: item, size: "Uniwersalny", color: "Jeden kolor" }
+                    : item,
+                )
+                .filter((item) => item && Number.isInteger(item.i))
+            : [];
         } catch (e) {
           return [];
         }
@@ -674,6 +801,8 @@
         loginButton = $("loginBtn"),
         logoutButton = $("logoutBtn"),
         ownerPanel = $("ownerPanel"),
+        productModal = $("productModal"),
+        productClose = $("productClose"),
         loginModal = $("loginModal"),
         loginClose = $("loginClose");
       searchBox.addEventListener("input", render);
@@ -690,6 +819,12 @@
       closeButton.addEventListener("click", () =>
         drawerBox.classList.remove("open"),
       );
+      productClose.addEventListener("click", () =>
+        productModal.classList.remove("open"),
+      );
+      productModal.addEventListener("click", (e) => {
+        if (e.target === productModal) productModal.classList.remove("open");
+      });
       loginButton.addEventListener("click", () => {
         loginModal.classList.add("open");
         $("loginName").focus();
@@ -749,7 +884,19 @@
         }
         try {
           status.textContent = "Przesyłanie zdjęcia i zapisywanie w Firebase…";
-          const image = await readImageFile($("productImage").files[0]);
+          const files = Array.from($("productImages").files || []);
+          if (!files.length || files.length > 6)
+            throw new Error("Wybierz od 1 do 6 zdjęć produktu.");
+          const images = await Promise.all(files.map(readImageFile));
+          const sizes = $("productSizes").value
+            .split(",")
+            .map((value) => value.trim())
+            .filter(Boolean);
+          const colors = [$("productColor1").value, $("productColor2").value]
+            .map((value) => value.trim())
+            .filter(Boolean);
+          if (!sizes.length || !colors.length)
+            throw new Error("Dodaj przynajmniej jeden rozmiar i jeden kolor.");
           await window.wayneFirebaseReady;
           if (!window.wayneSaveProduct)
             throw new Error("Firebase nie jest gotowy.");
@@ -757,7 +904,9 @@
             name,
             category: $("productCategory").value,
             price,
-            image,
+            images,
+            sizes,
+            colors,
             badge: $("productBadge").value.trim(),
           });
           e.target.reset();
@@ -802,7 +951,9 @@
             name: product.name,
             category: product.category,
             price: product.price,
-            image: product.image,
+            images: product.images,
+            sizes: product.sizes,
+            colors: product.colors,
             badge: product.badge || "",
             createdAt: Date.now(),
           });
@@ -812,13 +963,24 @@
           (snapshot) => {
             const data = snapshot.val() || {};
             P = Object.values(data)
-              .filter((product) => product && product.name && product.image)
+              .filter(
+                (product) =>
+                  product &&
+                  product.name &&
+                  (product.images?.length || product.image),
+              )
               .map((product) => [
                 product.name,
                 product.category || "Unisex",
                 Number(product.price) || 0,
-                product.image,
+                Array.isArray(product.images)
+                  ? product.images
+                  : product.image
+                    ? [product.image]
+                    : [],
                 product.badge || "",
+                Array.isArray(product.sizes) ? product.sizes : [],
+                Array.isArray(product.colors) ? product.colors : [],
               ]);
             render();
           },
