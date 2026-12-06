@@ -367,9 +367,20 @@
         background: var(--i);
         color: #e9e8df;
         padding: 55px 6%;
-        display: flex;
-        justify-content: space-between;
+        display: grid;
+        grid-template-columns: 1fr auto 1fr;
+        align-items: start;
         gap: 30px;
+      }
+      .footer > div:nth-child(2) {
+        grid-column: 3;
+        text-align: right;
+      }
+      .footer .copyright {
+        grid-column: 2;
+        grid-row: 1;
+        margin-top: 0;
+        white-space: nowrap;
       }
       .footer h2 {
         font: 400 34px var(--p);
@@ -854,7 +865,7 @@
         <div class="eyebrow" style="color: #c8d0bd">Kontakt</div>
         <p>hello@wayne-store.pl<br />Instagram · @wayne.store</p>
       </div>
-      <div style="grid-column: 1 / -1; text-align: center; margin-top: 18px">© 2026</div>
+      <div class="copyright">© 2026</div>
     </footer>
     <aside class="drawer" id="drawer">
       <div class="dhead">
