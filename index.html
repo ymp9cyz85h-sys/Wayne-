@@ -78,6 +78,9 @@
         border-radius: 30px;
         padding: 10px 16px;
       }
+      .logout[hidden] {
+        display: none;
+      }
       .hero {
         min-height: 480px;
         padding: 9vw 9%;
@@ -421,6 +424,9 @@
         <button class="cart" id="loginBtn" onclick="openLogin();return false">
           Zaloguj się
         </button>
+        <button class="cart logout" id="logoutBtn" hidden type="button">
+          Wyloguj się
+        </button>
         <button class="cart" id="cartBtn" onclick="openCart();return false">
           Koszyk (<span id="count">0</span>)
         </button>
@@ -485,7 +491,7 @@
       <div class="eyebrow">Panel właściciela</div>
       <h2>Dodaj nowe ubranie</h2>
       <p class="note">
-        Produkt zapisze się lokalnie w tej przeglądarce i pojawi w katalogu.
+        Produkt zostanie zapisany w Firebase i będzie widoczny po odświeżeniu strony.
       </p>
       <form id="productForm">
         <input id="productName" placeholder="Nazwa produktu" required />
@@ -502,11 +508,7 @@
           placeholder="Cena w zł"
           required
         />
-        <input
-          id="productImage"
-          type="url"
-          placeholder="Adres zdjęcia HTTPS (opcjonalnie)"
-        />
+        <input id="productImage" type="file" accept="image/*" required />
         <input id="productBadge" placeholder="Etykieta, np. Nowość" />
         <button class="cta" type="submit">Dodaj produkt</button>
       </form>
@@ -524,7 +526,7 @@
       <div id="o-nas">
         <div class="eyebrow" style="color: #c8d0bd">Informacja</div>
         <p>
-          Produkty demonstracyjne.<br />Podłącz backend, aby uruchomić sprzedaż.
+          Produkty są pobierane z Firebase.<br />Panel właściciela pozwala dodać nowe ubrania.
         </p>
       </div>
     </footer>
@@ -544,9 +546,8 @@
         Przejdź do zamówienia
       </button>
       <p class="note">
-        Wersja statyczna dla GitHub Pages. Koszyk zapisuje się lokalnie. Bez
-        backendu logowanie właściciela i trwały zapis produktów nie są
-        bezpieczne.
+        Koszyk zapisuje się lokalnie w tej przeglądarce. Produkty właściciela
+        są przechowywane w Firebase Realtime Database.
       </p>
     </aside>
     <div class="modal" id="loginModal">
@@ -572,89 +573,11 @@
     </div>
     <div class="toast" id="toast">Dodano do koszyka</div>
     <script>
-      let P = [
-        [
-          "Marynarka o swobodnym kroju",
-          "Damskie",
-          349,
-          "https://images.unsplash.com/photo-1591369822096-ffd140ec948f?auto=format&fit=crop&w=700&q=80",
-          "Nowość",
-        ],
-        [
-          "Klasyczny biały T-shirt",
-          "Unisex",
-          89,
-          "https://images.unsplash.com/photo-1521572163474-6864f9cf17ab?auto=format&fit=crop&w=700&q=80",
-          "Bestseller",
-        ],
-        [
-          "Dzianinowa bluzka z guzikami",
-          "Damskie",
-          159,
-          "https://images.unsplash.com/photo-1551488831-00ddcb6c6bd3?auto=format&fit=crop&w=700&q=80",
-          "",
-        ],
-        [
-          "Dzianinowy top ze stójką",
-          "Damskie",
-          139,
-          "https://images.unsplash.com/photo-1581044777550-4cfa60707c03?auto=format&fit=crop&w=700&q=80",
-          "",
-        ],
-        [
-          "Jasne spodnie z szeroką nogawką",
-          "Damskie",
-          229,
-          "https://images.unsplash.com/photo-1506629905607-d9a0c9e4e7cc?auto=format&fit=crop&w=700&q=80",
-          "Nowość",
-        ],
-        [
-          "Niebieska koszula oxford",
-          "Męskie",
-          189,
-          "https://images.unsplash.com/photo-1596755389378-c31d21fd1273?auto=format&fit=crop&w=700&q=80",
-          "",
-        ],
-        [
-          "Czarne jeansy o prostym kroju",
-          "Unisex",
-          219,
-          "https://images.unsplash.com/photo-1542272604-787c3835535d?auto=format&fit=crop&w=700&q=80",
-          "Bestseller",
-        ],
-        [
-          "Spodnie z wiązaniem w pasie",
-          "Unisex",
-          199,
-          "https://images.unsplash.com/photo-1594633312681-425c7b97ccd1?auto=format&fit=crop&w=700&q=80",
-          "",
-        ],
-      ];
+      let P = [];
       let f = "Wszystkie",
         cart = [],
-        savedProducts = [],
         money = (n) =>
           n.toLocaleString("pl-PL", { style: "currency", currency: "PLN" });
-      function readProducts() {
-        try {
-          const saved = JSON.parse(
-            window.localStorage.getItem("wayne-products") || "[]",
-          );
-          return Array.isArray(saved) ? saved : [];
-        } catch (e) {
-          return [];
-        }
-      }
-      savedProducts = readProducts();
-      P.push(...savedProducts);
-      function saveProducts() {
-        try {
-          window.localStorage.setItem(
-            "wayne-products",
-            JSON.stringify(savedProducts),
-          );
-        } catch (e) {}
-      }
       function render() {
         let q = search.value.toLowerCase(),
           s = sort.value,
@@ -734,6 +657,13 @@
       function openLogin() {
         document.getElementById("loginModal").classList.add("open");
       }
+      function updateOwnerUi() {
+        const loggedIn = localStorage.getItem("wayne-demo-owner") === "1";
+        loginButton.textContent = loggedIn ? "Panel właściciela" : "Zaloguj się";
+        logoutButton.hidden = !loggedIn;
+        if (loggedIn) ownerPanel.classList.add("open");
+        else ownerPanel.classList.remove("open");
+      }
       cart = readCart();
       const $ = (id) => document.getElementById(id);
       const searchBox = $("search"),
@@ -742,6 +672,8 @@
         cartButton = $("cartBtn"),
         closeButton = $("close"),
         loginButton = $("loginBtn"),
+        logoutButton = $("logoutBtn"),
+        ownerPanel = $("ownerPanel"),
         loginModal = $("loginModal"),
         loginClose = $("loginClose");
       searchBox.addEventListener("input", render);
@@ -783,47 +715,60 @@
         } catch (e) {}
         $("loginStatus").textContent =
           "Zalogowano. Otwieram panel właściciela.";
-        loginButton.textContent = "Panel właściciela";
+        updateOwnerUi();
         setTimeout(() => {
           loginModal.classList.remove("open");
-          $("ownerPanel").classList.add("open");
-          $("ownerPanel").scrollIntoView({ behavior: "smooth" });
+          ownerPanel.scrollIntoView({ behavior: "smooth" });
         }, 700);
       });
-      $("productForm").addEventListener("submit", (e) => {
-        e.preventDefault();
-        const product = [
-          $("productName").value.trim(),
-          $("productCategory").value,
-          Number($("productPrice").value),
-          $("productImage").value.trim() ||
-            "https://images.unsplash.com/photo-1529139574466-a303027c1d8b?auto=format&fit=crop&w=700&q=80",
-          $("productBadge").value.trim(),
-        ];
-        if (!product[0] || !product[2] || product[2] < 1) return;
-        savedProducts.push(product);
-        P.push(product);
-        saveProducts();
-        render();
-        if (window.wayneSaveProduct) {
-          window
-            .wayneSaveProduct(product)
-            .then(() => {
-              $("productStatus").textContent =
-                "Produkt dodany lokalnie i zapisany w Firebase.";
-            })
-            .catch(() => {
-              $("productStatus").textContent =
-                "Produkt dodany lokalnie. Firebase odrzucił zapis — sprawdź reguły bazy.";
-            });
-        }
-        e.target.reset();
-        $("productStatus").textContent ||= "Produkt został dodany do katalogu.";
+      logoutButton.addEventListener("click", () => {
+        localStorage.removeItem("wayne-demo-owner");
+        updateOwnerUi();
+        $("productStatus").textContent = "Wylogowano z panelu właściciela.";
       });
-      try {
-        if (window.localStorage.getItem("wayne-demo-owner"))
-          loginButton.textContent = "Panel właściciela";
-      } catch (e) {}
+      async function readImageFile(file) {
+        if (!file || !file.type.startsWith("image/"))
+          throw new Error("Wybierz plik obrazu.");
+        if (file.size > 2 * 1024 * 1024)
+          throw new Error("Zdjęcie może mieć maksymalnie 2 MB.");
+        return new Promise((resolve, reject) => {
+          const reader = new FileReader();
+          reader.onload = () => resolve(reader.result);
+          reader.onerror = () => reject(new Error("Nie udało się odczytać zdjęcia."));
+          reader.readAsDataURL(file);
+        });
+      }
+      $("productForm").addEventListener("submit", async (e) => {
+        e.preventDefault();
+        const status = $("productStatus");
+        const name = $("productName").value.trim();
+        const price = Number($("productPrice").value);
+        if (!name || !price || price < 1) {
+          status.textContent = "Podaj nazwę i poprawną cenę produktu.";
+          return;
+        }
+        try {
+          status.textContent = "Przesyłanie zdjęcia i zapisywanie w Firebase…";
+          const image = await readImageFile($("productImage").files[0]);
+          await window.wayneFirebaseReady;
+          if (!window.wayneSaveProduct)
+            throw new Error("Firebase nie jest gotowy.");
+          await window.wayneSaveProduct({
+            name,
+            category: $("productCategory").value,
+            price,
+            image,
+            badge: $("productBadge").value.trim(),
+          });
+          e.target.reset();
+          status.textContent = "Produkt został zapisany w Firebase i pojawi się w katalogu.";
+        } catch (error) {
+          status.textContent =
+            error.message ||
+            "Nie udało się zapisać produktu. Sprawdź reguły Firebase i spróbuj ponownie.";
+        }
+      });
+      updateOwnerUi();
       render();
     </script>
 
@@ -831,6 +776,7 @@
       import { initializeApp } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-app.js";
       import {
         getDatabase,
+        onValue,
         ref,
         push,
         set,
@@ -847,23 +793,44 @@
         measurementId: "G-HPZMZRSHYS",
       };
 
-      try {
+      window.wayneFirebaseReady = (async () => {
         const app = initializeApp(firebaseConfig);
         const database = getDatabase(app);
         window.wayneSaveProduct = async (product) => {
           const productRef = push(ref(database, "products"));
           await set(productRef, {
-            name: product[0],
-            category: product[1],
-            price: product[2],
-            image: product[3],
-            badge: product[4] || "",
+            name: product.name,
+            category: product.category,
+            price: product.price,
+            image: product.image,
+            badge: product.badge || "",
             createdAt: Date.now(),
           });
         };
-      } catch (error) {
+        onValue(
+          ref(database, "products"),
+          (snapshot) => {
+            const data = snapshot.val() || {};
+            P = Object.values(data)
+              .filter((product) => product && product.name && product.image)
+              .map((product) => [
+                product.name,
+                product.category || "Unisex",
+                Number(product.price) || 0,
+                product.image,
+                product.badge || "",
+              ]);
+            render();
+          },
+          () => {
+            $("productStatus").textContent =
+              "Nie udało się pobrać produktów z Firebase. Sprawdź reguły odczytu bazy.";
+          },
+        );
+      })().catch((error) => {
         console.warn("Firebase nie został zainicjalizowany.", error);
-      }
+        throw new Error("Firebase nie został zainicjalizowany.");
+      });
     </script>
   </body>
 </html>
