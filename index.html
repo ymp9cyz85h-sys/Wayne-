@@ -991,7 +991,7 @@
         list.innerHTML = P.length
           ? P.map(
               (x, i) =>
-                `<div class="admin-product-row"><img src="${x[3][0]}" alt=""><div><strong>${escapeHtml(x[0])}</strong><span class="note">${escapeHtml(x[1])} · ${money(x[2])} · Dostępne: ${x[9]} szt.</span><span class="note">Dodał: <b>${escapeHtml(x[11] || "Nieznany administrator")}</b>${x[12] ? ` · Ostatnio zmienił: <b>${escapeHtml(x[12])}</b>` : ""}</span></div><button class="admin-edit" type="button" onclick="startEditProduct(${i})">Edytuj</button><button class="admin-delete" type="button" onclick="deleteProduct(${i})">Usuń</button></div>`,
+                `<div class="admin-product-row"><img src="${x[3][0]}" alt=""><div><strong>${x[0]}</strong><span class="note">${x[1]} · ${money(x[2])} · Dostępne: ${x[9]} szt.</span></div><button class="admin-edit" type="button" onclick="startEditProduct(${i})">Edytuj</button><button class="admin-delete" type="button" onclick="deleteProduct(${i})">Usuń</button></div>`,
             ).join("")
           : '<p class="note">Brak produktów w Firebase.</p>';
       }
@@ -1732,8 +1732,6 @@
             colorImages: product.colorImages,
             badge: product.badge || "",
             createdAt: Date.now(),
-            createdBy: auth.currentUser?.email || "Nieznany administrator",
-            createdByUid: auth.currentUser?.uid || "",
           });
         };
         window.wayneUpdateProduct = async (key, product) => {
@@ -1749,8 +1747,6 @@
             colorImages: product.colorImages,
             badge: product.badge || "",
             updatedAt: Date.now(),
-            updatedBy: auth.currentUser?.email || "Nieznany administrator",
-            updatedByUid: auth.currentUser?.uid || "",
           });
         };
         window.wayneDeleteProduct = async (key) => {
@@ -1881,8 +1877,6 @@
                   product.key,
                   totalStock,
                   savedColorStock,
-                  product.createdBy || product.createdByEmail || "",
-                  product.updatedBy || product.updatedByEmail || "",
                 ];
               });
             render();
