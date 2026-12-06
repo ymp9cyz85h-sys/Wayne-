@@ -1767,6 +1767,7 @@
           event.target.reset();
           status.textContent = `Zamówienie ${orderNumber} zapisane. Skontaktujemy się z Tobą w sprawie płatności i wysyłki.`;
         } catch (error) {
+          console.error("Błąd składania zamówienia:", error);
           status.textContent = error.message || "Nie udało się zapisać zamówienia. Spróbuj ponownie.";
         }
       });
@@ -1970,8 +1971,13 @@
           .replaceAll("/", "_");
         window.wayneCheckAdmin = async (email) => {
           if (!email) return false;
-          const snapshot = await get(ref(database, `admins/${adminKey(email)}`));
-          return Boolean(snapshot.val());
+          try {
+            const snapshot = await get(ref(database, `admins/${adminKey(email)}`));
+            return Boolean(snapshot.val());
+          } catch (error) {
+            console.warn("Nie udało się sprawdzić uprawnień administratora.", error);
+            return false;
+          }
         };
         window.wayneListRegisteredUsers = async () => {
           const snapshot = await get(ref(database, "users"));
@@ -2097,15 +2103,17 @@
               applied.push(change);
             }
             const sequenceResult = await runTransaction(ref(database, "orderSequence"), (current) => Number(current || 0) + 1);
+            if (!sequenceResult.committed)
+              throw new Error("Nie udało się nadać numeru zamówienia. Spróbuj ponownie.");
             const orderNumber = formatOrderNumber(sequenceResult.snapshot.val());
             await set(orderRef, {
               orderNumber,
               customer: order.customer,
               items: order.items,
               total: order.total,
-            status: "Nowe",
-            createdAt: Date.now(),
-          });
+              status: "Nowe",
+              createdAt: Date.now(),
+            });
           return orderNumber;
         } catch (error) {
             await remove(orderRef);
