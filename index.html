@@ -437,6 +437,27 @@
       .owner-panel input[type="file"] {
         padding: 9px;
       }
+      .size-picks {
+        border: 1px solid var(--l);
+        background: white;
+        padding: 10px 12px;
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px 12px;
+        align-items: center;
+      }
+      .size-picks strong {
+        width: 100%;
+        font-size: 11px;
+        color: var(--m);
+        font-weight: 500;
+      }
+      .size-picks label {
+        font-size: 13px;
+        display: inline-flex;
+        gap: 4px;
+        align-items: center;
+      }
       .owner-panel button {
         margin-top: 4px;
       }
@@ -563,7 +584,7 @@
       <div class="eyebrow">Panel właściciela</div>
       <h2>Dodaj nowe ubranie</h2>
       <p class="note">
-        Wybierz maksymalnie 6 zdjęć, rozmiary oddziel przecinkami i dodaj do 2 kolorów.
+        Wybierz maksymalnie 6 zdjęć, zaznacz dostępne rozmiary i dodaj do 2 kolorów.
         Produkt zostanie zapisany w Firebase.
       </p>
       <form id="productForm">
@@ -582,7 +603,15 @@
           required
         />
         <input id="productImages" type="file" accept="image/*" multiple required />
-        <input id="productSizes" placeholder="Rozmiary, np. S, M, L" required />
+        <div class="size-picks">
+          <strong>Wybierz dostępne rozmiary</strong>
+          <label><input type="checkbox" name="productSize" value="XS" /> XS</label>
+          <label><input type="checkbox" name="productSize" value="S" /> S</label>
+          <label><input type="checkbox" name="productSize" value="M" /> M</label>
+          <label><input type="checkbox" name="productSize" value="L" /> L</label>
+          <label><input type="checkbox" name="productSize" value="XL" /> XL</label>
+          <label><input type="checkbox" name="productSize" value="XXL" /> XXL</label>
+        </div>
         <input id="productColor1" placeholder="Kolor 1, np. Czarny" required />
         <input id="productColor2" placeholder="Kolor 2, np. Beżowy (opcjonalnie)" />
         <input id="productBadge" placeholder="Etykieta, np. Nowość" />
@@ -698,7 +727,9 @@
       function renderProductDetail() {
         const x = P[selectedProductIndex];
         if (!x) return;
-        const sizes = x[5] && x[5].length ? x[5] : ["Uniwersalny"];
+        const sizes = x[5] && x[5].length
+          ? x[5]
+          : ["XS", "S", "M", "L", "XL", "XXL"];
         const colors = x[6] && x[6].length ? x[6] : ["Jeden kolor"];
         const images = x[3] && x[3].length ? x[3] : [""];
         $("productDetail").innerHTML = `<div class="product-detail"><div><img class="detail-main" id="detailImage" src="${images[selectedImageIndex]}" alt="${x[0]}"><div class="thumbs">${images.map((image, i) => `<button class="${i === selectedImageIndex ? "active" : ""}" onclick="selectProductImage(${i})"><img src="${image}" alt="Zdjęcie ${i + 1}"></button>`).join("")}</div></div><div><div class="eyebrow">${x[1]}</div><h2>${x[0]}</h2><div class="price">${money(x[2])}</div><div class="choice-title">Rozmiar</div><div class="choices">${sizes.map((size, i) => `<button class="choice size-choice${i === 0 ? " selected" : ""}" data-value="${size}" onclick="selectChoice(this, '.size-choice')">${size}</button>`).join("")}</div><div class="choice-title">Kolor</div><div class="choices">${colors.map((color, i) => `<button class="choice color-choice${i === 0 ? " selected" : ""}" data-value="${color}" onclick="selectChoice(this, '.color-choice')">${color}</button>`).join("")}</div><button class="cta" onclick="addSelectedProduct()">Dodaj do koszyka</button></div></div>`;
@@ -888,10 +919,9 @@
           if (!files.length || files.length > 6)
             throw new Error("Wybierz od 1 do 6 zdjęć produktu.");
           const images = await Promise.all(files.map(readImageFile));
-          const sizes = $("productSizes").value
-            .split(",")
-            .map((value) => value.trim())
-            .filter(Boolean);
+          const sizes = Array.from(
+            document.querySelectorAll('input[name="productSize"]:checked'),
+          ).map((input) => input.value);
           const colors = [$("productColor1").value, $("productColor2").value]
             .map((value) => value.trim())
             .filter(Boolean);
