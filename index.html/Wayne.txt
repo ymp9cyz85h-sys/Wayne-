@@ -1,0 +1,693 @@
+<!doctype html>
+<html lang="pl">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta name="description" content="WAYNE — nowoczesna kolekcja ubrań." />
+    <title>WAYNE — codzienny luksus</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Playfair+Display:ital,wght@0,400;0,500;1,400&display=swap"
+      rel="stylesheet"
+    />
+    <style>
+      :root {
+        --i: #20241f;
+        --m: #70766c;
+        --o: #56604d;
+        --c: #f5f3ed;
+        --l: #deded5;
+        --s: "DM Sans", Arial, sans-serif;
+        --p: "Playfair Display", Georgia, serif;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        color: var(--i);
+        background: var(--c);
+        font-family: var(--s);
+      }
+      button,
+      input,
+      select {
+        font: inherit;
+      }
+      button {
+        cursor: pointer;
+      }
+      .ann {
+        background: var(--o);
+        color: white;
+        text-align: center;
+        padding: 10px;
+        font-size: 12px;
+        letter-spacing: 0.08em;
+      }
+      .nav {
+        height: 78px;
+        border-bottom: 1px solid var(--l);
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        padding: 0 6%;
+        position: sticky;
+        top: 0;
+        background: #f5f3edf5;
+        z-index: 3;
+      }
+      .logo {
+        font-size: 27px;
+        letter-spacing: 0.23em;
+        font-weight: 700;
+      }
+      .links {
+        display: flex;
+        gap: 28px;
+        font-size: 13px;
+      }
+      .links a {
+        text-decoration: none;
+        color: inherit;
+      }
+      .cart {
+        border: 1px solid var(--l);
+        background: none;
+        border-radius: 30px;
+        padding: 10px 16px;
+      }
+      .hero {
+        min-height: 480px;
+        padding: 9vw 9%;
+        display: grid;
+        grid-template-columns: 1.1fr 0.9fr;
+        gap: 40px;
+        align-items: center;
+        background: linear-gradient(120deg, #d9d7cc, #eeece5 55%, #c7c9be);
+      }
+      .eyebrow {
+        font-size: 11px;
+        letter-spacing: 0.18em;
+        text-transform: uppercase;
+        color: var(--o);
+        font-weight: 700;
+      }
+      .hero h1 {
+        font: 400 clamp(48px, 7vw, 92px) / 0.98 var(--p);
+        margin: 18px 0 24px;
+      }
+      .hero p {
+        max-width: 520px;
+        color: #5e6259;
+        line-height: 1.75;
+      }
+      .cta,
+      .checkout {
+        background: var(--i);
+        color: #fff;
+        border: 0;
+        padding: 15px 24px;
+        margin-top: 17px;
+      }
+      .heroimg {
+        height: 350px;
+        background: url("https://images.unsplash.com/photo-1490481651871-ab68de25d43d?auto=format&fit=crop&w=1000&q=85")
+          center/cover;
+        box-shadow: 24px 24px 0 #56604d40;
+      }
+      main {
+        max-width: 1440px;
+        margin: auto;
+        padding: 68px 6%;
+      }
+      .head {
+        display: flex;
+        justify-content: space-between;
+        align-items: end;
+        margin-bottom: 26px;
+      }
+      .head h2 {
+        font: 400 42px var(--p);
+        margin: 0;
+      }
+      .tools {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 10px;
+        margin-bottom: 28px;
+      }
+      .tools input,
+      .tools select,
+      .filter {
+        border: 1px solid var(--l);
+        background: #fbfaf6;
+        padding: 13px 15px;
+        color: var(--i);
+      }
+      .tools input {
+        min-width: 235px;
+        flex: 1;
+      }
+      .filter.active,
+      .filter:hover {
+        background: var(--i);
+        color: #fff;
+      }
+      .grid {
+        display: grid;
+        grid-template-columns: repeat(4, 1fr);
+        gap: 22px;
+      }
+      .card {
+        background: #fbfaf7;
+        position: relative;
+      }
+      .photo {
+        aspect-ratio: 0.78;
+        overflow: hidden;
+        background: #ddd;
+      }
+      .photo img {
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+        transition: 0.5s;
+      }
+      .card:hover img {
+        transform: scale(1.04);
+      }
+      .badge {
+        position: absolute;
+        top: 12px;
+        left: 12px;
+        background: white;
+        padding: 7px 9px;
+        font-size: 10px;
+        text-transform: uppercase;
+        letter-spacing: 0.08em;
+      }
+      .body {
+        padding: 16px 15px 19px;
+      }
+      .cat {
+        font-size: 10px;
+        letter-spacing: 0.13em;
+        color: var(--m);
+        text-transform: uppercase;
+      }
+      .body h3 {
+        font-size: 15px;
+        font-weight: 500;
+        margin: 8px 0;
+      }
+      .price {
+        font-weight: 700;
+      }
+      .add {
+        width: 100%;
+        margin-top: 14px;
+        padding: 11px;
+        border: 1px solid var(--i);
+        background: none;
+      }
+      .add:hover {
+        background: var(--i);
+        color: #fff;
+      }
+      .footer {
+        background: var(--i);
+        color: #e9e8df;
+        padding: 55px 6%;
+        display: flex;
+        justify-content: space-between;
+        gap: 30px;
+      }
+      .footer h2 {
+        font: 400 34px var(--p);
+        margin: 0;
+      }
+      .footer p {
+        color: #aeb3a7;
+        font-size: 13px;
+      }
+      .drawer {
+        position: fixed;
+        right: 0;
+        top: 0;
+        width: min(420px, 100%);
+        height: 100%;
+        background: #fbfaf7;
+        z-index: 10;
+        box-shadow: -10px 0 30px #0002;
+        transform: translateX(105%);
+        transition: 0.3s;
+        padding: 28px;
+        overflow: auto;
+      }
+      .drawer.open {
+        transform: none;
+      }
+      .dhead {
+        display: flex;
+        justify-content: space-between;
+        border-bottom: 1px solid var(--l);
+        padding-bottom: 18px;
+      }
+      .dhead h2 {
+        font: 400 31px var(--p);
+        margin: 0;
+      }
+      .close {
+        border: 0;
+        background: none;
+        font-size: 24px;
+      }
+      .row {
+        display: flex;
+        gap: 12px;
+        border-bottom: 1px solid var(--l);
+        padding: 17px 0;
+      }
+      .row img {
+        width: 70px;
+        height: 88px;
+        object-fit: cover;
+      }
+      .row h4 {
+        margin: 5px 0;
+        font-weight: 500;
+      }
+      .qty {
+        display: flex;
+        gap: 8px;
+        align-items: center;
+        margin-top: 7px;
+      }
+      .qty button {
+        border: 1px solid var(--l);
+        background: none;
+        width: 25px;
+        height: 25px;
+      }
+      .total {
+        display: flex;
+        justify-content: space-between;
+        margin: 25px 0;
+        font-size: 18px;
+      }
+      .checkout {
+        width: 100%;
+        background: var(--o);
+        margin: 0;
+      }
+      .note {
+        font-size: 12px;
+        line-height: 1.6;
+        color: var(--m);
+      }
+      .modal {
+        position: fixed;
+        inset: 0;
+        background: #20241f99;
+        display: none;
+        place-items: center;
+        z-index: 15;
+        padding: 20px;
+      }
+      .modal.open {
+        display: grid;
+      }
+      .modalbox {
+        background: #fbfaf7;
+        padding: 30px;
+        max-width: 390px;
+        width: 100%;
+        box-shadow: 0 20px 60px #0003;
+      }
+      .modalbox h2 {
+        font: 400 32px var(--p);
+        margin: 0 0 10px;
+      }
+      .modalbox input {
+        display: block;
+        width: 100%;
+        border: 1px solid var(--l);
+        padding: 12px;
+        margin: 10px 0;
+      }
+      .modalbox .cta {
+        width: 100%;
+        margin-top: 8px;
+      }
+      .toast {
+        position: fixed;
+        bottom: 22px;
+        left: 50%;
+        transform: translate(-50%, 20px);
+        background: var(--i);
+        color: #fff;
+        padding: 13px 18px;
+        opacity: 0;
+        transition: 0.3s;
+        z-index: 20;
+      }
+      .toast.show {
+        opacity: 1;
+        transform: translate(-50%, 0);
+      }
+      @media (max-width: 900px) {
+        .grid {
+          grid-template-columns: repeat(2, 1fr);
+        }
+        .hero {
+          grid-template-columns: 1fr;
+        }
+        .links {
+          display: none;
+        }
+      }
+      @media (max-width: 500px) {
+        .grid {
+          grid-template-columns: 1fr;
+        }
+        .head {
+          display: block;
+        }
+        .footer {
+          display: block;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <header class="nav">
+      <div class="logo">WAYNE</div>
+      <nav class="links">
+        <a href="#kolekcja">Kolekcja</a><a href="#o-nas">O nas</a
+        ><a href="#kontakt">Kontakt</a>
+      </nav>
+      <div>
+        <button class="cart" id="loginBtn" onclick="openLogin();return false">
+          Zaloguj się
+        </button>
+        <button class="cart" id="cartBtn" onclick="openCart();return false">
+          Koszyk (<span id="count">0</span>)
+        </button>
+      </div>
+    </header>
+    <section class="hero">
+      <div>
+        <div class="eyebrow">Nowa kolekcja · 2026</div>
+        <h1>Forma, która zostaje z Tobą.</h1>
+        <p>
+          Ubrania Wayne powstają dla codziennych momentów, które zasługują na
+          dobry krój, szlachetną prostotę i własny rytm.
+        </p>
+        <button
+          class="cta"
+          onclick="document.querySelector('#kolekcja').scrollIntoView({behavior:'smooth'})"
+        >
+          Odkryj kolekcję
+        </button>
+      </div>
+      <div class="heroimg"></div>
+    </section>
+    <main id="kolekcja">
+      <div class="head">
+        <div>
+          <div class="eyebrow">Wybrane produkty</div>
+          <h2>Kolekcja Wayne</h2>
+        </div>
+        <div id="result" class="cat"></div>
+      </div>
+      <div class="tools">
+        <input
+          id="search"
+          type="search"
+          placeholder="Szukaj produktu..."
+        /><button class="filter active" data-f="Wszystkie">Wszystkie</button
+        ><button class="filter" data-f="Damskie">Damskie</button
+        ><button class="filter" data-f="Męskie">Męskie</button
+        ><button class="filter" data-f="Unisex">Unisex</button
+        ><select id="sort">
+          <option value="d">Sortuj: polecane</option>
+          <option value="a">Cena: rosnąco</option>
+          <option value="z">Cena: malejąco</option>
+          <option value="n">Nazwa: A–Z</option>
+        </select>
+      </div>
+      <div class="grid" id="products"></div>
+    </main>
+    <footer class="footer" id="kontakt">
+      <div>
+        <h2>WAYNE</h2>
+        <p>Proste formy. Twój własny styl.</p>
+      </div>
+      <div>
+        <div class="eyebrow" style="color: #c8d0bd">Kontakt</div>
+        <p>hello@wayne-store.pl<br />Instagram · @wayne.store</p>
+      </div>
+      <div id="o-nas">
+        <div class="eyebrow" style="color: #c8d0bd">Informacja</div>
+        <p>
+          Produkty demonstracyjne.<br />Podłącz backend, aby uruchomić sprzedaż.
+        </p>
+      </div>
+    </footer>
+    <aside class="drawer" id="drawer">
+      <div class="dhead">
+        <h2>Twój koszyk</h2>
+        <button class="close" id="close">×</button>
+      </div>
+      <div id="items"></div>
+      <div class="total">
+        <span>Suma</span><strong id="sum">0,00 zł</strong>
+      </div>
+      <button
+        class="checkout"
+        onclick="alert('To wersja demonstracyjna — płatności nie są podłączone.')"
+      >
+        Przejdź do zamówienia
+      </button>
+      <p class="note">
+        Wersja statyczna dla GitHub Pages. Koszyk zapisuje się lokalnie. Bez
+        backendu logowanie właściciela i trwały zapis produktów nie są
+        bezpieczne.
+      </p>
+    </aside>
+    <div class="modal" id="loginModal">
+      <div class="modalbox">
+        <div style="display: flex; justify-content: space-between">
+          <h2>Logowanie</h2>
+          <button class="close" id="loginClose">×</button>
+        </div>
+        <p class="note">
+          Wersja GitHub Pages ma tylko demonstracyjne logowanie lokalne. Nie
+          wpisuj prawdziwego hasła.
+        </p>
+        <form id="loginForm">
+          <input id="loginName" placeholder="Login" required /><input
+            id="loginPass"
+            type="password"
+            placeholder="Hasło demonstracyjne"
+            required
+          /><button class="cta" type="submit">Zaloguj</button>
+        </form>
+        <p class="note" id="loginStatus"></p>
+      </div>
+    </div>
+    <div class="toast" id="toast">Dodano do koszyka</div>
+    <script>
+      const P = [
+        [
+          "Marynarka o swobodnym kroju",
+          "Damskie",
+          349,
+          "https://images.unsplash.com/photo-1591369822096-ffd140ec948f?auto=format&fit=crop&w=700&q=80",
+          "Nowość",
+        ],
+        [
+          "Klasyczny biały T-shirt",
+          "Unisex",
+          89,
+          "https://images.unsplash.com/photo-1521572163474-6864f9cf17ab?auto=format&fit=crop&w=700&q=80",
+          "Bestseller",
+        ],
+        [
+          "Dzianinowa bluzka z guzikami",
+          "Damskie",
+          159,
+          "https://images.unsplash.com/photo-1551488831-00ddcb6c6bd3?auto=format&fit=crop&w=700&q=80",
+          "",
+        ],
+        [
+          "Dzianinowy top ze stójką",
+          "Damskie",
+          139,
+          "https://images.unsplash.com/photo-1581044777550-4cfa60707c03?auto=format&fit=crop&w=700&q=80",
+          "",
+        ],
+        [
+          "Jasne spodnie z szeroką nogawką",
+          "Damskie",
+          229,
+          "https://images.unsplash.com/photo-1506629905607-d9a0c9e4e7cc?auto=format&fit=crop&w=700&q=80",
+          "Nowość",
+        ],
+        [
+          "Niebieska koszula oxford",
+          "Męskie",
+          189,
+          "https://images.unsplash.com/photo-1596755389378-c31d21fd1273?auto=format&fit=crop&w=700&q=80",
+          "",
+        ],
+        [
+          "Czarne jeansy o prostym kroju",
+          "Unisex",
+          219,
+          "https://images.unsplash.com/photo-1542272604-787c3835535d?auto=format&fit=crop&w=700&q=80",
+          "Bestseller",
+        ],
+        [
+          "Spodnie z wiązaniem w pasie",
+          "Unisex",
+          199,
+          "https://images.unsplash.com/photo-1594633312681-425c7b97ccd1?auto=format&fit=crop&w=700&q=80",
+          "",
+        ],
+      ];
+      let f = "Wszystkie",
+        cart = [],
+        money = (n) =>
+          n.toLocaleString("pl-PL", { style: "currency", currency: "PLN" });
+      function render() {
+        let q = search.value.toLowerCase(),
+          s = sort.value,
+          a = P.filter(
+            (x) =>
+              (f === "Wszystkie" || x[1] === f) &&
+              x[0].toLowerCase().includes(q),
+          );
+        if (s === "a") a.sort((x, y) => x[2] - y[2]);
+        if (s === "z") a.sort((x, y) => y[2] - x[2]);
+        if (s === "n") a.sort((x, y) => x[0].localeCompare(y[0]));
+        result.textContent = a.length + " produktów";
+        products.innerHTML =
+          a
+            .map(
+              (x, i) =>
+                `<article class="card"><div class="photo"><img loading="lazy" src="${x[3]}" alt="${x[0]}"></div>${x[4] ? `<div class="badge">${x[4]}</div>` : ""}<div class="body"><div class="cat">${x[1]}</div><h3>${x[0]}</h3><div class="price">${money(x[2])}</div><button class="add" onclick="add(${P.indexOf(x)})">Dodaj do koszyka</button></div></article>`,
+            )
+            .join("") ||
+          '<div style="grid-column:1/-1;text-align:center;padding:60px">Nie znaleziono produktów.</div>';
+        document
+          .querySelectorAll(".filter")
+          .forEach((b) => b.classList.toggle("active", b.dataset.f === f));
+        update();
+      }
+      function add(i) {
+        cart.push(i);
+        save();
+        toast.classList.add("show");
+        setTimeout(() => toast.classList.remove("show"), 1500);
+      }
+      function save() {
+        writeCart();
+        update();
+      }
+      function update() {
+        let c = {};
+        cart.forEach((i) => (c[i] = (c[i] || 0) + 1));
+        let a = Object.entries(c).map(([i, n]) => ({ x: P[i], i, n }));
+        count.textContent = cart.length;
+        items.innerHTML = a.length
+          ? a
+              .map(
+                (o) =>
+                  `<div class="row"><img src="${o.x[3]}" alt=""><div><div class="cat">${o.x[1]}</div><h4>${o.x[0]}</h4><strong>${money(o.x[2])}</strong><div class="qty"><button onclick="change(${o.i},-1)">−</button>${o.n}<button onclick="change(${o.i},1)">+</button></div></div></div>`,
+              )
+              .join("")
+          : '<p class="note">Koszyk jest pusty.</p>';
+        sum.textContent = money(a.reduce((t, o) => t + o.x[2] * o.n, 0));
+      }
+      function change(i, d) {
+        if (d > 0) cart.push(+i);
+        else {
+          let n = cart.indexOf(+i);
+          if (n > -1) cart.splice(n, 1);
+        }
+        save();
+      }
+      function readCart() {
+        try {
+          const x = JSON.parse(
+            window.localStorage.getItem("wayne-cart") || "[]",
+          );
+          return Array.isArray(x) ? x : [];
+        } catch (e) {
+          return [];
+        }
+      }
+      function writeCart() {
+        try {
+          window.localStorage.setItem("wayne-cart", JSON.stringify(cart));
+        } catch (e) {}
+      }
+      function openCart() {
+        document.getElementById("drawer").classList.add("open");
+      }
+      function openLogin() {
+        document.getElementById("loginModal").classList.add("open");
+      }
+      cart = readCart();
+      const $ = (id) => document.getElementById(id);
+      const searchBox = $("search"),
+        sortBox = $("sort"),
+        drawerBox = $("drawer"),
+        cartButton = $("cartBtn"),
+        closeButton = $("close"),
+        loginButton = $("loginBtn"),
+        loginModal = $("loginModal"),
+        loginClose = $("loginClose");
+      searchBox.addEventListener("input", render);
+      sortBox.addEventListener("change", render);
+      document.querySelectorAll(".filter").forEach((b) =>
+        b.addEventListener("click", () => {
+          f = b.dataset.f;
+          render();
+        }),
+      );
+      cartButton.addEventListener("click", () =>
+        drawerBox.classList.add("open"),
+      );
+      closeButton.addEventListener("click", () =>
+        drawerBox.classList.remove("open"),
+      );
+      loginButton.addEventListener("click", () => {
+        loginModal.classList.add("open");
+        $("loginName").focus();
+      });
+      loginClose.addEventListener("click", () =>
+        loginModal.classList.remove("open"),
+      );
+      loginModal.addEventListener("click", (e) => {
+        if (e.target === loginModal) loginModal.classList.remove("open");
+      });
+      $("loginForm").addEventListener("submit", (e) => {
+        e.preventDefault();
+        localStorage.setItem("wayne-demo-owner", "1");
+        $("loginStatus").textContent =
+          "Zalogowano demonstracyjnie. Bezpieczne logowanie wymaga backendu.";
+        loginButton.textContent = "Panel właściciela";
+        setTimeout(() => loginModal.classList.remove("open"), 1800);
+      });
+      try {
+        if (window.localStorage.getItem("wayne-demo-owner"))
+          loginButton.textContent = "Panel właściciela";
+      } catch (e) {}
+      render();
+    </script>
+  </body>
+</html>
