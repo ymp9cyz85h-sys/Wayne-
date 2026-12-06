@@ -857,6 +857,7 @@
           <button class="admin-edit" type="submit">Dodaj dostęp</button>
         </form>
         <p class="note" id="adminStatus"></p>
+        <div id="adminList"><p class="note">Ładowanie administratorów…</p></div>
       </div>
       <div class="admin-products">
         <div class="eyebrow">Zarządzaj katalogiem</div>
@@ -1573,6 +1574,33 @@
         $("loginForm").hidden = false;
         $("loginName").focus();
       });
+      async function refreshAdminList() {
+        const list = $("adminList");
+        if (!list || !isPrimaryOwner() || !window.wayneListAdmins) return;
+        try {
+          const admins = await window.wayneListAdmins();
+          list.innerHTML = admins.length
+            ? admins.map((admin) => `<div class="admin-product-row"><div><strong>${escapeHtml(admin.email)}</strong><span class="note">Dodatkowy administrator</span></div><button class="admin-delete" type="button" data-remove-admin="${encodeURIComponent(admin.email)}">Usuń dostęp</button></div>`).join("")
+            : '<p class="note">Nie dodano jeszcze dodatkowych administratorów.</p>';
+        } catch (error) {
+          list.innerHTML = '<p class="note">Nie udało się pobrać listy administratorów.</p>';
+        }
+      }
+      $("adminList").addEventListener("click", async (event) => {
+        const button = event.target.closest("[data-remove-admin]");
+        if (!button) return;
+        const email = decodeURIComponent(button.dataset.removeAdmin);
+        const status = $("adminStatus");
+        status.textContent = "Usuwanie dostępu…";
+        try {
+          await window.wayneAuthReady;
+          await window.wayneRemoveAdmin(email);
+          status.textContent = `Usunięto dostęp dla ${email}.`;
+          refreshAdminList();
+        } catch (error) {
+          status.textContent = error.message || "Nie udało się usunąć dostępu.";
+        }
+      });
       $("adminForm").addEventListener("submit", async (e) => {
         e.preventDefault();
         const status = $("adminStatus");
@@ -1584,6 +1612,7 @@
           await window.wayneAddAdmin(email);
           status.textContent = "Dostęp administratora dodany. Ta osoba musi wylogować się i zalogować ponownie.";
           e.target.reset();
+          refreshAdminList();
         } catch (error) {
           status.textContent = error.message || "Nie udało się dodać administratora.";
         }
@@ -1857,6 +1886,8 @@
             if (user && !firebaseUserIsAdmin && window.wayneCheckAdmin)
               firebaseUserIsAdmin = await window.wayneCheckAdmin(user.email);
             updateOwnerUi();
+            if (user && isPrimaryOwner(user) && window.wayneListAdmins)
+              await refreshAdminList();
             if (user && isOwnerUser(user)) listenToOrders();
             else {
               if (ordersUnsubscribe) ordersUnsubscribe();
@@ -1903,6 +1934,16 @@
             addedAt: Date.now(),
             addedBy: auth.currentUser.email,
           });
+        };
+        window.wayneListAdmins = async () => {
+          if (!auth.currentUser || auth.currentUser.email.toLowerCase() !== "admin@wayne.pl") return [];
+          const snapshot = await get(ref(database, "admins"));
+          return Object.values(snapshot.val() || {}).filter((admin) => admin?.email);
+        };
+        window.wayneRemoveAdmin = async (email) => {
+          if (!auth.currentUser || auth.currentUser.email.toLowerCase() !== "admin@wayne.pl")
+            throw new Error("Tylko główny właściciel może usuwać administratorów.");
+          await remove(ref(database, `admins/${adminKey(email)}`));
         };
         window.wayneLoadCart = async () => {
           const user = auth.currentUser;
