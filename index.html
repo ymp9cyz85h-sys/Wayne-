@@ -394,6 +394,12 @@
         width: 25px;
         height: 25px;
       }
+      .qty-input {
+        width: 48px;
+        height: 25px;
+        border: 1px solid var(--l);
+        text-align: center;
+      }
       .total {
         display: flex;
         justify-content: space-between;
@@ -722,6 +728,14 @@
           placeholder="Cena w zł"
           required
         />
+        <input
+          id="productStock"
+          type="number"
+          min="0"
+          step="1"
+          placeholder="Liczba sztuk w magazynie"
+          required
+        />
         <label class="upload-label" for="productImages1">Zdjęcia koloru 1 (możesz wybrać kilka)</label>
         <input id="productImages1" type="file" accept="image/*" multiple />
         <div class="upload-list" id="productImages1List">Nie wybrano jeszcze zdjęć.</div>
@@ -864,7 +878,7 @@
           a
             .map(
               (x, i) =>
-                `<article class="card" onclick="openProduct(${P.indexOf(x)})"><div class="photo"><img loading="lazy" src="${x[3][0]}" alt="${x[0]}"></div>${x[4] ? `<div class="badge">${x[4]}</div>` : ""}<div class="body"><div class="cat">${x[1]}</div><h3>${x[0]}</h3><div class="price">${money(x[2])}</div><button class="add" onclick="event.stopPropagation();openProduct(${P.indexOf(x)})">Wybierz rozmiar i kolor</button></div></article>`,
+                `<article class="card" onclick="openProduct(${P.indexOf(x)})"><div class="photo"><img loading="lazy" src="${x[3][0]}" alt="${x[0]}"></div>${x[4] ? `<div class="badge">${x[4]}</div>` : ""}<div class="body"><div class="cat">${x[1]}</div><h3>${x[0]}</h3><div class="price">${money(x[2])}</div><div class="note">Dostępne: ${x[9]} szt.</div><button class="add" ${x[9] < 1 ? "disabled" : ""} onclick="event.stopPropagation();openProduct(${P.indexOf(x)})">${x[9] < 1 ? "Brak w magazynie" : "Wybierz rozmiar i kolor"}</button></div></article>`,
             )
             .join("") ||
           '<div style="grid-column:1/-1;text-align:center;padding:60px">Nie znaleziono produktów.</div>';
@@ -881,7 +895,7 @@
         list.innerHTML = P.length
           ? P.map(
               (x, i) =>
-                `<div class="admin-product-row"><img src="${x[3][0]}" alt=""><div><strong>${x[0]}</strong><span class="note">${x[1]} · ${money(x[2])}</span></div><button class="admin-edit" type="button" onclick="startEditProduct(${i})">Edytuj</button><button class="admin-delete" type="button" onclick="deleteProduct(${i})">Usuń</button></div>`,
+                `<div class="admin-product-row"><img src="${x[3][0]}" alt=""><div><strong>${x[0]}</strong><span class="note">${x[1]} · ${money(x[2])} · Dostępne: ${x[9]} szt.</span></div><button class="admin-edit" type="button" onclick="startEditProduct(${i})">Edytuj</button><button class="admin-delete" type="button" onclick="deleteProduct(${i})">Usuń</button></div>`,
             ).join("")
           : '<p class="note">Brak produktów w Firebase.</p>';
       }
@@ -937,6 +951,7 @@
         $("productName").value = x[0];
         $("productCategory").value = x[1];
         $("productPrice").value = x[2];
+        $("productStock").value = x[9];
         $("productColor1").value = x[6]?.[0] || "";
         $("productColor2").value = x[6]?.[1] || "";
         $("productBadge").value = x[4] || "";
@@ -1010,7 +1025,7 @@
             ? x[3]
             : [""];
         selectedImageIndex = Math.min(selectedImageIndex, Math.max(images.length - 1, 0));
-        $("productDetail").innerHTML = `<div class="product-detail"><div><div class="gallery-stage"><img class="detail-main" id="detailImage" src="${images[selectedImageIndex]}" alt="${x[0]}"><button class="gallery-nav prev" type="button" aria-label="Poprzednie zdjęcie" onclick="moveProductImage(-1)" ${images.length < 2 ? "disabled" : ""}>‹</button><button class="gallery-nav next" type="button" aria-label="Następne zdjęcie" onclick="moveProductImage(1)" ${images.length < 2 ? "disabled" : ""}>›</button><span class="gallery-count">${selectedImageIndex + 1} / ${images.length}</span></div><div class="thumbs">${images.map((image, i) => `<button type="button" class="${i === selectedImageIndex ? "active" : ""}" onclick="selectProductImage(${i})"><img src="${image}" alt="Zdjęcie ${i + 1}"></button>`).join("")}</div></div><div><div class="eyebrow">${x[1]}</div><h2>${x[0]}</h2><div class="price">${money(x[2])}</div><div class="choice-title">Rozmiar</div><div class="choices">${sizes.map((size, i) => `<button class="choice size-choice${i === 0 ? " selected" : ""}" data-value="${size}" onclick="selectChoice(this, '.size-choice')">${size}</button>`).join("")}</div><div class="choice-title">Kolor</div><div class="choices">${colors.map((color, i) => `<button class="choice color-choice${i === selectedColorIndex ? " selected" : ""}" data-index="${i}" data-value="${color}" onclick="selectChoice(this, '.color-choice')">${color}</button>`).join("")}</div><button class="cta" onclick="addSelectedProduct()">Dodaj do koszyka</button></div></div>`;
+        $("productDetail").innerHTML = `<div class="product-detail"><div><div class="gallery-stage"><img class="detail-main" id="detailImage" src="${images[selectedImageIndex]}" alt="${x[0]}"><button class="gallery-nav prev" type="button" aria-label="Poprzednie zdjęcie" onclick="moveProductImage(-1)" ${images.length < 2 ? "disabled" : ""}>‹</button><button class="gallery-nav next" type="button" aria-label="Następne zdjęcie" onclick="moveProductImage(1)" ${images.length < 2 ? "disabled" : ""}>›</button><span class="gallery-count">${selectedImageIndex + 1} / ${images.length}</span></div><div class="thumbs">${images.map((image, i) => `<button type="button" class="${i === selectedImageIndex ? "active" : ""}" onclick="selectProductImage(${i})"><img src="${image}" alt="Zdjęcie ${i + 1}"></button>`).join("")}</div></div><div><div class="eyebrow">${x[1]}</div><h2>${x[0]}</h2><div class="price">${money(x[2])}</div><div class="note">Dostępne: ${x[9]} szt.</div><div class="choice-title">Rozmiar</div><div class="choices">${sizes.map((size, i) => `<button class="choice size-choice${i === 0 ? " selected" : ""}" data-value="${size}" onclick="selectChoice(this, '.size-choice')">${size}</button>`).join("")}</div><div class="choice-title">Kolor</div><div class="choices">${colors.map((color, i) => `<button class="choice color-choice${i === selectedColorIndex ? " selected" : ""}" data-index="${i}" data-value="${color}" onclick="selectChoice(this, '.color-choice')">${color}</button>`).join("")}</div><button class="cta" ${x[9] < 1 ? "disabled" : ""} onclick="addSelectedProduct()">${x[9] < 1 ? "Brak w magazynie" : "Dodaj do koszyka"}</button></div></div>`;
         const stage = document.querySelector(".gallery-stage");
         if (stage && images.length > 1) {
           let startX = 0;
@@ -1069,7 +1084,21 @@
         const colorEntry = colorGallery(product).find((entry) => entry.color === color);
         return colorEntry?.images?.[0] || product?.[3]?.[0] || "";
       }
+      function cartCountForProduct(index) {
+        return cart.reduce((total, item) => total + (item.i === index ? 1 : 0), 0);
+      }
       function add(i, size, color, image) {
+        const product = P[i];
+        if (!product) return;
+        if (cartCountForProduct(i) >= Number(product[9] || 0)) {
+          toast.textContent = "Brak większej liczby sztuk w magazynie";
+          toast.classList.add("show");
+          setTimeout(() => {
+            toast.classList.remove("show");
+            toast.textContent = "Dodano do koszyka";
+          }, 1800);
+          return;
+        }
         cart.push({ i, size, color, image: image || productImageForColor(P[i], color) });
         save();
         toast.classList.add("show");
@@ -1097,7 +1126,7 @@
           ? a
               .map(
                 (o) =>
-                  `<div class="row"><img src="${o.image}" alt="${o.color}"><div><div class="cat">${o.x[1]}</div><h4>${o.x[0]}</h4><div class="note">Rozmiar: ${o.size}<br>Kolor: ${o.color}</div><strong>${money(o.x[2])}</strong><div class="qty"><button onclick="change(${o.i},${JSON.stringify(o.size)},${JSON.stringify(o.color)},-1)">−</button>${o.n}<button onclick="change(${o.i},${JSON.stringify(o.size)},${JSON.stringify(o.color)},1)">+</button></div></div></div>`,
+                  `<div class="row"><img src="${o.image}" alt="${o.color}"><div><div class="cat">${o.x[1]}</div><h4>${o.x[0]}</h4><div class="note">Rozmiar: ${o.size}<br>Kolor: ${o.color}<br>Pozostało w magazynie: ${Math.max(0, Number(o.x[9]) - cartCountForProduct(o.i))} szt.</div><strong>${money(o.x[2])}</strong><div class="qty"><button onclick="change(${o.i},${JSON.stringify(o.size)},${JSON.stringify(o.color)},-1)">−</button><input class="qty-input" type="number" min="1" max="${Number(o.x[9])}" value="${o.n}" onchange="setQuantity(${o.i},${JSON.stringify(o.size)},${JSON.stringify(o.color)},this.value)"><button ${cartCountForProduct(o.i) >= Number(o.x[9]) ? "disabled" : ""} onclick="change(${o.i},${JSON.stringify(o.size)},${JSON.stringify(o.color)},1)">+</button></div></div></div>`,
               )
               .join("")
           : '<p class="note">Koszyk jest pusty.</p>';
@@ -1108,6 +1137,18 @@
         else {
           let n = cart.findIndex((item) => item.i === +i && item.size === size && item.color === color);
           if (n > -1) cart.splice(n, 1);
+        }
+        save();
+      }
+      function setQuantity(i, size, color, value) {
+        const product = P[+i];
+        if (!product) return;
+        const requested = Math.max(1, Math.floor(Number(value) || 1));
+        const otherCount = cartCountForProduct(+i) - cart.filter((item) => item.i === +i && item.size === size && item.color === color).length;
+        const quantity = Math.min(requested, Math.max(1, Number(product[9]) - otherCount));
+        cart = cart.filter((item) => !(item.i === +i && item.size === size && item.color === color));
+        for (let n = 0; n < quantity; n++) {
+          cart.push({ i: +i, size, color, image: productImageForColor(product, color) });
         }
         save();
       }
@@ -1279,6 +1320,7 @@
           const key = `${item.i}|${item.size}|${item.color}`;
           grouped[key] = grouped[key] || {
             name: product[0],
+            productKey: product[8],
             size: item.size,
             color: item.color,
             image: item.image || productImageForColor(product, item.color),
@@ -1289,6 +1331,11 @@
         });
         const items = Object.values(grouped);
         const total = items.reduce((sum, item) => sum + item.unitPrice * item.quantity, 0);
+        const stockChanges = Object.values(items.reduce((changes, item) => {
+          changes[item.productKey] = changes[item.productKey] || { key: item.productKey, quantity: 0 };
+          changes[item.productKey].quantity += item.quantity;
+          return changes;
+        }, {}));
         if (!items.length) {
           status.textContent = "Koszyk jest pusty.";
           return;
@@ -1305,7 +1352,7 @@
         try {
           status.textContent = "Zapisywanie zamówienia…";
           await window.wayneFirebaseReady;
-          await window.wayneCreateOrder({ customer, items, total });
+          await window.wayneCreateOrder({ customer, items, total, stockChanges });
           cart = [];
           writeCart();
           update();
@@ -1332,8 +1379,9 @@
         const status = $("productStatus");
         const name = $("productName").value.trim();
         const price = Number($("productPrice").value);
-        if (!name || !price || price < 1) {
-          status.textContent = "Podaj nazwę i poprawną cenę produktu.";
+        const stock = Number($("productStock").value);
+        if (!name || !price || price < 1 || !Number.isInteger(stock) || stock < 0) {
+          status.textContent = "Podaj nazwę, poprawną cenę i liczbę sztuk większą lub równą zero.";
           return;
         }
         try {
@@ -1378,6 +1426,7 @@
             name,
             category: $("productCategory").value,
             price,
+            stock,
             images: images1.concat(finalImages2),
             sizes,
             colors,
@@ -1421,6 +1470,7 @@
         remove,
         set,
         update,
+        runTransaction,
       } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-database.js";
 
       const firebaseConfig = {
@@ -1481,6 +1531,7 @@
             name: product.name,
             category: product.category,
             price: product.price,
+            stock: product.stock,
             images: product.images,
             sizes: product.sizes,
             colors: product.colors,
@@ -1494,6 +1545,7 @@
             name: product.name,
             category: product.category,
             price: product.price,
+            stock: product.stock,
             images: product.images,
             sizes: product.sizes,
             colors: product.colors,
@@ -1507,13 +1559,35 @@
         };
         window.wayneCreateOrder = async (order) => {
           const orderRef = push(ref(database, "orders"));
-          await set(orderRef, {
-            customer: order.customer,
-            items: order.items,
-            total: order.total,
-            status: "Nowe",
-            createdAt: Date.now(),
-          });
+          const applied = [];
+          try {
+            for (const change of order.stockChanges || []) {
+              const result = await runTransaction(ref(database, `products/${change.key}`), (product) => {
+                if (!product) return;
+                const available = Number.isInteger(Number(product.stock)) ? Number(product.stock) : 99;
+                if (available < change.quantity) return;
+                return { ...product, stock: available - change.quantity };
+              });
+              if (!result.committed) throw new Error("Nie ma wystarczającej liczby sztuk w magazynie.");
+              applied.push(change);
+            }
+            await set(orderRef, {
+              customer: order.customer,
+              items: order.items,
+              total: order.total,
+              status: "Nowe",
+              createdAt: Date.now(),
+            });
+          } catch (error) {
+            await remove(orderRef);
+            for (const change of applied) {
+              await runTransaction(ref(database, `products/${change.key}`), (product) => {
+                if (!product) return product;
+                return { ...product, stock: Number(product.stock || 0) + change.quantity };
+              });
+            }
+            throw error;
+          }
         };
         window.wayneUpdateOrderStatus = async (key, status) => {
           await update(ref(database, `orders/${key}`), {
@@ -1558,6 +1632,7 @@
                   colors,
                   colorImages,
                   product.key,
+                  Number.isInteger(Number(product.stock)) ? Number(product.stock) : 99,
                 ];
               });
             render();
