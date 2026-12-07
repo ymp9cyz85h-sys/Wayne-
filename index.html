@@ -1441,10 +1441,13 @@
         return colorEntry?.images?.[0] || product?.[3]?.[0] || "";
       }
       function cartCountForProduct(index) {
-        return cart.reduce((total, item) => total + (item.i === index ? 1 : 0), 0);
+        return cart.reduce((total, item) => total + (item.i === index ? itemQuantity(item) : 0), 0);
       }
       function cartCountForVariant(index, color) {
-        return cart.reduce((total, item) => total + (item.i === index && item.color === color ? 1 : 0), 0);
+        return cart.reduce((total, item) => total + (item.i === index && item.color === color ? itemQuantity(item) : 0), 0);
+      }
+      function itemQuantity(item) {
+        return Math.max(1, Math.floor(Number(item?.quantity) || 1));
       }
       function add(i, size, color, image) {
         const product = P[i];
@@ -1458,7 +1461,9 @@
           }, 1800);
           return;
         }
-        cart.push({ i, size, color, image: image || productImageForColor(P[i], color) });
+        const existing = cart.find((item) => item.i === +i && item.size === size && item.color === color);
+        if (existing) existing.quantity = itemQuantity(existing) + 1;
+        else cart.push({ i, size, color, quantity: 1, image: image || productImageForColor(P[i], color) });
         save();
         toast.classList.add("show");
         setTimeout(() => toast.classList.remove("show"), 1500);
@@ -1475,15 +1480,16 @@
         cart.forEach((item) => {
           const key = `${item.i}|${item.size}|${item.color}`;
           c[key] = c[key] || { ...item, n: 0 };
-          c[key].n++;
+          c[key].n += itemQuantity(item);
         });
         let a = Object.values(c).map((item) => ({
           ...item,
           x: P[item.i],
           image: item.image || productImageForColor(P[item.i], item.color),
         }));
-        count.textContent = cart.length;
-        if (typeof clearCartButton !== "undefined") clearCartButton.disabled = !cart.length;
+        const totalQuantity = cart.reduce((total, item) => total + itemQuantity(item), 0);
+        count.textContent = totalQuantity;
+        if (typeof clearCartButton !== "undefined") clearCartButton.disabled = !totalQuantity;
         items.innerHTML = a.length
           ? a
               .map(
@@ -1497,8 +1503,11 @@
       function change(i, size, color, d) {
         if (d > 0) add(+i, size, color, productImageForColor(P[+i], color));
         else {
-          let n = cart.findIndex((item) => item.i === +i && item.size === size && item.color === color);
-          if (n > -1) cart.splice(n, 1);
+          const item = cart.find((entry) => entry.i === +i && entry.size === size && entry.color === color);
+          if (item) {
+            item.quantity = itemQuantity(item) - 1;
+            if (item.quantity < 1) cart = cart.filter((entry) => entry !== item);
+          }
         }
         save();
       }
@@ -1515,12 +1524,11 @@
         const product = P[+i];
         if (!product) return;
         const requested = Math.max(1, Math.floor(Number(value) || 1));
-        const otherCount = cartCountForVariant(+i, color) - cart.filter((item) => item.i === +i && item.size === size && item.color === color).length;
+        const current = cart.find((item) => item.i === +i && item.size === size && item.color === color);
+        const otherCount = cartCountForVariant(+i, color) - (current ? itemQuantity(current) : 0);
         const quantity = Math.min(requested, Math.max(1, stockForColor(product, color) - otherCount));
-        cart = cart.filter((item) => !(item.i === +i && item.size === size && item.color === color));
-        for (let n = 0; n < quantity; n++) {
-          cart.push({ i: +i, size, color, image: productImageForColor(product, color) });
-        }
+        if (current) current.quantity = quantity;
+        else cart.push({ i: +i, size, color, quantity, image: productImageForColor(product, color) });
         save();
       }
       function readCart() {
@@ -1528,18 +1536,30 @@
           const x = JSON.parse(
             window.localStorage.getItem("wayne-cart") || "[]",
           );
-          return Array.isArray(x)
-            ? x
-                .map((item) =>
-                  typeof item === "number"
-                    ? { i: item, size: "Uniwersalny", color: "Jeden kolor" }
-                    : item,
-                )
-                .filter((item) => item && Number.isInteger(item.i))
-            : [];
+          return normalizeCart(x);
         } catch (e) {
           return [];
         }
+      }
+      function normalizeCart(value) {
+        if (!Array.isArray(value)) return [];
+        const compact = {};
+        value
+          .map((item) => typeof item === "number"
+            ? { i: item, size: "Uniwersalny", color: "Jeden kolor" }
+            : item)
+          .filter((item) => item && Number.isInteger(item.i))
+          .forEach((item) => {
+            const key = `${item.i}|${item.size || "Uniwersalny"}|${item.color || "Jeden kolor"}`;
+            compact[key] = compact[key] || {
+              ...item,
+              size: item.size || "Uniwersalny",
+              color: item.color || "Jeden kolor",
+              quantity: 0,
+            };
+            compact[key].quantity += itemQuantity(item);
+          });
+        return Object.values(compact);
       }
       function writeCart() {
         try {
@@ -1609,7 +1629,7 @@
         if (!user || !window.wayneLoadCart) return Promise.resolve();
         return window.wayneLoadCart().then((savedCart) => {
           if (token !== cartSyncToken) return;
-          cart = savedCart.length ? savedCart : guestCart;
+          cart = normalizeCart(savedCart.length ? savedCart : guestCart);
           if (!savedCart.length && guestCart.length && window.wayneSaveCart)
             return window.wayneSaveCart(cart).then(() => {
               writeCart();
@@ -1934,7 +1954,7 @@
             unitPrice: Number(product[2]) || 0,
             quantity: 0,
           };
-          grouped[key].quantity += 1;
+          grouped[key].quantity += itemQuantity(item);
         });
         const items = Object.values(grouped);
         const total = items.reduce((sum, item) => sum + item.unitPrice * item.quantity, 0);
