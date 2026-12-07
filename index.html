@@ -460,6 +460,18 @@
         border: 1px solid var(--l);
         text-align: center;
       }
+      .cart-size-select {
+        border: 1px solid var(--l);
+        background: #fff;
+        padding: 4px 6px;
+        margin-left: 4px;
+      }
+      .product-quantity {
+        width: 100%;
+        border: 1px solid var(--l);
+        padding: 10px;
+        margin: 8px 0;
+      }
       .line-total {
         margin-top: 6px;
         font-size: 13px;
@@ -1330,7 +1342,7 @@
             : [""];
         selectedImageIndex = Math.min(selectedImageIndex, Math.max(images.length - 1, 0));
         const selectedColorStock = stockForColor(x, colors[selectedColorIndex]);
-        $("productDetail").innerHTML = `<div class="product-detail"><div><div class="gallery-stage"><img class="detail-main" id="detailImage" src="${images[selectedImageIndex]}" alt="${x[0]}" onclick="openLightbox(${selectedImageIndex})"><button class="gallery-nav prev" type="button" aria-label="Poprzednie zdjęcie" onclick="moveProductImage(-1)" ${images.length < 2 ? "disabled" : ""}>‹</button><button class="gallery-nav next" type="button" aria-label="Następne zdjęcie" onclick="moveProductImage(1)" ${images.length < 2 ? "disabled" : ""}>›</button><span class="gallery-count">${selectedImageIndex + 1} / ${images.length}</span></div><div class="thumbs">${images.map((image, i) => `<button type="button" class="${i === selectedImageIndex ? "active" : ""}" onclick="selectProductImage(${i})"><img src="${image}" alt="Zdjęcie ${i + 1}"></button>`).join("")}</div></div><div><div class="eyebrow">${x[1]}</div><h2>${x[0]}</h2><div class="price">${money(x[2])}</div>${selectedColorStock < 1 ? `<div class="sold-out">Wyprzedane</div>` : `<div class="note">Dostępne dla tego koloru: ${selectedColorStock} szt.</div>`}<div class="choice-title">Rozmiar</div><div class="choices">${sizes.map((size, i) => `<button class="choice size-choice${i === 0 ? " selected" : ""}" data-value="${size}" onclick="selectChoice(this, '.size-choice')">${size}</button>`).join("")}</div><div class="choice-title">Kolor</div><div class="choices">${colors.map((color, i) => `<button class="choice color-choice${i === selectedColorIndex ? " selected" : ""}" data-index="${i}" data-value="${color}" onclick="selectChoice(this, '.color-choice')">${color}</button>`).join("")}</div><button class="cta" ${selectedColorStock < 1 ? "disabled" : ""} onclick="addSelectedProduct()">${selectedColorStock < 1 ? "Wyprzedane" : "Dodaj do koszyka"}</button></div></div>`;
+        $("productDetail").innerHTML = `<div class="product-detail"><div><div class="gallery-stage"><img class="detail-main" id="detailImage" src="${images[selectedImageIndex]}" alt="${x[0]}" onclick="openLightbox(${selectedImageIndex})"><button class="gallery-nav prev" type="button" aria-label="Poprzednie zdjęcie" onclick="moveProductImage(-1)" ${images.length < 2 ? "disabled" : ""}>‹</button><button class="gallery-nav next" type="button" aria-label="Następne zdjęcie" onclick="moveProductImage(1)" ${images.length < 2 ? "disabled" : ""}>›</button><span class="gallery-count">${selectedImageIndex + 1} / ${images.length}</span></div><div class="thumbs">${images.map((image, i) => `<button type="button" class="${i === selectedImageIndex ? "active" : ""}" onclick="selectProductImage(${i})"><img src="${image}" alt="Zdjęcie ${i + 1}"></button>`).join("")}</div></div><div><div class="eyebrow">${x[1]}</div><h2>${x[0]}</h2><div class="price">${money(x[2])}</div>${selectedColorStock < 1 ? `<div class="sold-out">Wyprzedane</div>` : `<div class="note">Dostępne dla tego koloru: ${selectedColorStock} szt.</div>`}<div class="choice-title">Rozmiar</div><div class="choices">${sizes.map((size, i) => `<button class="choice size-choice${i === 0 ? " selected" : ""}" data-value="${size}" onclick="selectChoice(this, '.size-choice')">${size}</button>`).join("")}</div><div class="choice-title">Kolor</div><div class="choices">${colors.map((color, i) => `<button class="choice color-choice${i === selectedColorIndex ? " selected" : ""}" data-index="${i}" data-value="${color}" onclick="selectChoice(this, '.color-choice')">${color}</button>`).join("")}</div><label class="choice-title" for="productQuantity">Ilość</label><input class="product-quantity" id="productQuantity" type="number" min="1" max="${Math.max(1, selectedColorStock)}" value="1" ${selectedColorStock < 1 ? "disabled" : ""}><button class="cta" ${selectedColorStock < 1 ? "disabled" : ""} onclick="addSelectedProduct()">${selectedColorStock < 1 ? "Wyprzedane" : "Dodaj do koszyka"}</button></div></div>`;
         const stage = document.querySelector(".gallery-stage");
         if (stage && images.length > 1) {
           let startX = 0;
@@ -1395,8 +1407,9 @@
         const color = document.querySelector(".color-choice.selected")?.dataset.value || "Jeden kolor";
         const product = P[selectedProductIndex];
         const image = productImageForColor(product, color);
-        add(selectedProductIndex, size, color, image);
-        $("productModal").classList.remove("open");
+        const quantity = Math.max(1, Math.floor(Number($("productQuantity")?.value) || 1));
+        if (add(selectedProductIndex, size, color, image, quantity))
+          $("productModal").classList.remove("open");
       }
       function sizesForColor(product, color) {
         const saved = Array.isArray(product?.[11]) ? product[11] : [];
@@ -1449,24 +1462,26 @@
       function itemQuantity(item) {
         return Math.max(1, Math.floor(Number(item?.quantity) || 1));
       }
-      function add(i, size, color, image) {
+      function add(i, size, color, image, quantity = 1) {
         const product = P[i];
         if (!product) return;
-        if (cartCountForVariant(i, color) >= stockForColor(product, color)) {
+        const amount = Math.max(1, Math.floor(Number(quantity) || 1));
+        if (cartCountForVariant(i, color) + amount > stockForColor(product, color)) {
           toast.textContent = "Brak większej liczby sztuk w magazynie";
           toast.classList.add("show");
           setTimeout(() => {
             toast.classList.remove("show");
             toast.textContent = "Dodano do koszyka";
           }, 1800);
-          return;
+          return false;
         }
         const existing = cart.find((item) => item.i === +i && item.size === size && item.color === color);
-        if (existing) existing.quantity = itemQuantity(existing) + 1;
-        else cart.push({ i, size, color, quantity: 1, image: image || productImageForColor(P[i], color) });
+        if (existing) existing.quantity = itemQuantity(existing) + amount;
+        else cart.push({ i, size, color, quantity: amount, image: image || productImageForColor(P[i], color) });
         save();
         toast.classList.add("show");
         setTimeout(() => toast.classList.remove("show"), 1500);
+        return true;
       }
       function save() {
         writeCart();
@@ -1494,7 +1509,7 @@
           ? a
               .map(
                 (o) =>
-                  `<div class="row"><img src="${o.image}" alt="${o.color}"><div><div class="cat">${o.x[1]}</div><h4>${o.x[0]}</h4><div class="note">Rozmiar: ${o.size}<br>Kolor: ${o.color}<br>Pozostało tego koloru: ${Math.max(0, stockForColor(o.x, o.color) - cartCountForVariant(o.i, o.color))} szt.</div><div class="note">Cena za sztukę: ${money(o.x[2])}</div><strong class="line-total">Razem za tę pozycję: ${money(o.x[2] * o.n)}</strong><div class="qty"><button type="button" data-cart-delta="-1" data-cart-index="${o.i}" data-cart-size="${encodeURIComponent(o.size)}" data-cart-color="${encodeURIComponent(o.color)}">−</button><input class="qty-input" type="number" min="1" max="${stockForColor(o.x, o.color)}" value="${o.n}" data-cart-quantity="true" data-cart-index="${o.i}" data-cart-size="${encodeURIComponent(o.size)}" data-cart-color="${encodeURIComponent(o.color)}"><button type="button" data-cart-delta="1" data-cart-index="${o.i}" data-cart-size="${encodeURIComponent(o.size)}" data-cart-color="${encodeURIComponent(o.color)}" ${cartCountForVariant(o.i, o.color) >= stockForColor(o.x, o.color) ? "disabled" : ""}>+</button></div><button class="cart-remove" type="button" data-cart-remove="true" data-cart-index="${o.i}" data-cart-size="${encodeURIComponent(o.size)}" data-cart-color="${encodeURIComponent(o.color)}">Usuń</button></div></div>`,
+                `<div class="row"><img src="${o.image}" alt="${o.color}"><div><div class="cat">${o.x[1]}</div><h4>${o.x[0]}</h4><div class="note">Rozmiar: <select class="cart-size-select" data-cart-size-change="true" data-cart-index="${o.i}" data-cart-size="${encodeURIComponent(o.size)}" data-cart-color="${encodeURIComponent(o.color)}">${sizesForColor(o.x, o.color).map((size) => `<option value="${encodeURIComponent(size)}" ${size === o.size ? "selected" : ""}>${size}</option>`).join("")}</select><br>Kolor: ${o.color}<br>Pozostało tego koloru: ${Math.max(0, stockForColor(o.x, o.color) - cartCountForVariant(o.i, o.color))} szt.</div><div class="note">Cena za sztukę: ${money(o.x[2])}</div><strong class="line-total">Razem za tę pozycję: ${money(o.x[2] * o.n)}</strong><div class="qty"><button type="button" data-cart-delta="-1" data-cart-index="${o.i}" data-cart-size="${encodeURIComponent(o.size)}" data-cart-color="${encodeURIComponent(o.color)}">−</button><input class="qty-input" type="number" min="1" max="${stockForColor(o.x, o.color)}" value="${o.n}" data-cart-quantity="true" data-cart-index="${o.i}" data-cart-size="${encodeURIComponent(o.size)}" data-cart-color="${encodeURIComponent(o.color)}"><button type="button" data-cart-delta="1" data-cart-index="${o.i}" data-cart-size="${encodeURIComponent(o.size)}" data-cart-color="${encodeURIComponent(o.color)}" ${cartCountForVariant(o.i, o.color) >= stockForColor(o.x, o.color) ? "disabled" : ""}>+</button></div><button class="cart-remove" type="button" data-cart-remove="true" data-cart-index="${o.i}" data-cart-size="${encodeURIComponent(o.size)}" data-cart-color="${encodeURIComponent(o.color)}">Usuń</button></div></div>`,
               )
               .join("")
           : '<p class="note">Koszyk jest pusty.</p>';
@@ -1529,6 +1544,18 @@
         const quantity = Math.min(requested, Math.max(1, stockForColor(product, color) - otherCount));
         if (current) current.quantity = quantity;
         else cart.push({ i: +i, size, color, quantity, image: productImageForColor(product, color) });
+        save();
+      }
+      function changeCartSize(i, oldSize, color, newSize) {
+        const item = cart.find((entry) => entry.i === +i && entry.size === oldSize && entry.color === color);
+        if (!item || !sizesForColor(P[+i], color).includes(newSize)) return;
+        const duplicate = cart.find((entry) => entry !== item && entry.i === +i && entry.size === newSize && entry.color === color);
+        if (duplicate) {
+          duplicate.quantity = itemQuantity(duplicate) + itemQuantity(item);
+          cart = cart.filter((entry) => entry !== item);
+        } else {
+          item.size = newSize;
+        }
         save();
       }
       function readCart() {
@@ -1706,6 +1733,16 @@
         );
       });
       $("items").addEventListener("change", (event) => {
+        const sizeSelect = event.target.closest("[data-cart-size-change]");
+        if (sizeSelect) {
+          changeCartSize(
+            Number(sizeSelect.dataset.cartIndex),
+            decodeURIComponent(sizeSelect.dataset.cartSize),
+            decodeURIComponent(sizeSelect.dataset.cartColor),
+            decodeURIComponent(sizeSelect.value),
+          );
+          return;
+        }
         const input = event.target.closest("[data-cart-quantity]");
         if (!input) return;
         setQuantity(
