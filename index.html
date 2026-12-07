@@ -1232,8 +1232,25 @@
           const date = order.createdAt ? new Date(order.createdAt).toLocaleString("pl-PL") : "brak daty";
           const items = Array.isArray(order.items) ? order.items : [];
           const status = order.status === "Nowe" ? "Zamówienie przyjęte" : (order.status || "Zamówienie przyjęte");
-          return `<article class="order-card customer-order-card"><div class="order-head"><div><strong>Zamówienie #${escapeHtml(order.orderNumber || order.key)}</strong><span class="note">${escapeHtml(date)}</span></div><span class="customer-status">${escapeHtml(status)}</span></div><div class="order-items">${items.map((item) => `<p><strong>${escapeHtml(item.category || "Unisex")}</strong> · ${escapeHtml(item.name)} · rozmiar: ${escapeHtml(item.size)} · kolor: ${escapeHtml(item.color)} × ${Number(item.quantity) || 0}</p>`).join("")}<strong>Suma: ${money(Number(order.total) || 0)}</strong></div></article>`;
+          const canCancel = !["Anulowane", "Wysłane", "Zakończone", "Gotowe"].includes(order.status);
+          return `<article class="order-card customer-order-card"><div class="order-head"><div><strong>Zamówienie #${escapeHtml(order.orderNumber || order.key)}</strong><span class="note">${escapeHtml(date)}</span></div><div><span class="customer-status">${escapeHtml(status)}</span>${canCancel ? `<button class="order-delete" type="button" onclick="cancelCustomerOrder('${escapeHtml(order.key)}')">Anuluj zamówienie</button>` : ""}</div></div><div class="order-items">${items.map((item) => `<p><strong>${escapeHtml(item.category || "Unisex")}</strong> · ${escapeHtml(item.name)} · rozmiar: ${escapeHtml(item.size)} · kolor: ${escapeHtml(item.color)} × ${Number(item.quantity) || 0}</p>`).join("")}<strong>Suma: ${money(Number(order.total) || 0)}</strong></div></article>`;
         }).join("");
+      }
+      async function cancelCustomerOrder(key) {
+        const order = customerOrders.find((item) => item.key === key);
+        if (!order || ["Anulowane", "Wysłane", "Zakończone", "Gotowe"].includes(order.status)) return;
+        if (!window.confirm("Czy na pewno chcesz anulować to zamówienie?")) return;
+        try {
+          await window.wayneFirebaseReady;
+          await window.wayneCancelCustomerOrder(key);
+          toast.textContent = "Zamówienie zostało anulowane";
+          toast.classList.add("show");
+          setTimeout(() => toast.classList.remove("show"), 1800);
+        } catch (error) {
+          toast.textContent = error.message || "Nie udało się anulować zamówienia.";
+          toast.classList.add("show");
+          setTimeout(() => toast.classList.remove("show"), 2500);
+        }
       }
       async function updateOrderStatus(key, status) {
         try {
@@ -2458,6 +2475,22 @@
         window.wayneUpdateOrderStatus = async (key, status) => {
           await update(ref(database, `orders/${key}`), {
             status,
+            updatedAt: Date.now(),
+          });
+        };
+        window.wayneCancelCustomerOrder = async (key) => {
+          if (!auth.currentUser) throw new Error("Zaloguj się, aby anulować zamówienie.");
+          const snapshot = await get(ref(database, `orders/${key}`));
+          const order = snapshot.val();
+          if (!order) throw new Error("Nie znaleziono zamówienia.");
+          if (String(order.customer?.email || "").toLowerCase() !== String(auth.currentUser.email || "").toLowerCase()) {
+            throw new Error("Nie możesz anulować tego zamówienia.");
+          }
+          if (["Anulowane", "Wysłane", "Zakończone", "Gotowe"].includes(order.status)) {
+            throw new Error("Tego zamówienia nie można już anulować.");
+          }
+          await update(ref(database, `orders/${key}`), {
+            status: "Anulowane",
             updatedAt: Date.now(),
           });
         };
