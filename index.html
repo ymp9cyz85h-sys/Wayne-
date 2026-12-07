@@ -716,6 +716,13 @@
         opacity: 0.35;
         cursor: not-allowed;
       }
+      .customer-cancel {
+        display: block;
+        width: max-content;
+        margin: 12px 0 0 auto;
+        padding: 5px 8px;
+        font-size: 11px;
+      }
       .order-items {
         border-top: 1px solid var(--l);
         margin-top: 12px;
@@ -1233,7 +1240,7 @@
           const items = Array.isArray(order.items) ? order.items : [];
           const status = order.status === "Nowe" ? "Zamówienie przyjęte" : (order.status || "Zamówienie przyjęte");
           const canCancel = !["Anulowane", "Wysłane", "Zakończone", "Gotowe"].includes(order.status);
-          return `<article class="order-card customer-order-card"><div class="order-head"><div><strong>Zamówienie #${escapeHtml(order.orderNumber || order.key)}</strong><span class="note">${escapeHtml(date)}</span></div><div><span class="customer-status">${escapeHtml(status)}</span>${canCancel ? `<button class="order-delete" type="button" onclick="cancelCustomerOrder('${escapeHtml(order.key)}')">Anuluj zamówienie</button>` : ""}</div></div><div class="order-items">${items.map((item) => `<p><strong>${escapeHtml(item.category || "Unisex")}</strong> · ${escapeHtml(item.name)} · rozmiar: ${escapeHtml(item.size)} · kolor: ${escapeHtml(item.color)} × ${Number(item.quantity) || 0}</p>`).join("")}<strong>Suma: ${money(Number(order.total) || 0)}</strong></div></article>`;
+          return `<article class="order-card customer-order-card"><div class="order-head"><div><strong>Zamówienie #${escapeHtml(order.orderNumber || order.key)}</strong><span class="note">${escapeHtml(date)}</span></div><span class="customer-status">${escapeHtml(status)}</span></div><div class="order-items">${items.map((item) => `<p><strong>${escapeHtml(item.category || "Unisex")}</strong> · ${escapeHtml(item.name)} · rozmiar: ${escapeHtml(item.size)} · kolor: ${escapeHtml(item.color)} × ${Number(item.quantity) || 0}</p>`).join("")}<strong>Suma: ${money(Number(order.total) || 0)}</strong></div>${canCancel ? `<button class="order-delete customer-cancel" type="button" onclick="cancelCustomerOrder('${escapeHtml(order.key)}')">Anuluj zamówienie</button>` : ""}</article>`;
         }).join("");
       }
       async function cancelCustomerOrder(key) {
