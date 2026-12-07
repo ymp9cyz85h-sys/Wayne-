@@ -1325,7 +1325,10 @@
       function openProduct(i) {
         selectedProductIndex = i;
         selectedImageIndex = 0;
-        selectedColorIndex = 0;
+        const product = P[i];
+        const colors = product?.[6] && product[6].length ? product[6] : ["Jeden kolor"];
+        const availableColorIndex = colors.findIndex((color) => stockForColor(product, color) > 0);
+        selectedColorIndex = availableColorIndex >= 0 ? availableColorIndex : 0;
         renderProductDetail();
         $("productModal").classList.add("open");
       }
