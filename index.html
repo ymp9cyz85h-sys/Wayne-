@@ -464,6 +464,17 @@
         margin-top: 6px;
         font-size: 13px;
       }
+      .cart-remove {
+        border: 1px solid #a84b42;
+        background: transparent;
+        color: #a84b42;
+        padding: 7px 11px;
+        margin-top: 9px;
+      }
+      .cart-clear {
+        width: 100%;
+        margin: 0 0 10px;
+      }
       .sold-out {
         margin-top: 12px;
         padding: 9px 10px;
@@ -955,6 +966,9 @@
       <div class="total">
         <span>Suma</span><strong id="sum">0,00 zł</strong>
       </div>
+      <button class="admin-delete cart-clear" id="clearCartBtn" type="button">
+        Wyczyść koszyk
+      </button>
       <button class="checkout" id="checkoutBtn" type="button">
         Złóż zamówienie
       </button>
@@ -1441,11 +1455,12 @@
           image: item.image || productImageForColor(P[item.i], item.color),
         }));
         count.textContent = cart.length;
+        if (typeof clearCartButton !== "undefined") clearCartButton.disabled = !cart.length;
         items.innerHTML = a.length
           ? a
               .map(
                 (o) =>
-                  `<div class="row"><img src="${o.image}" alt="${o.color}"><div><div class="cat">${o.x[1]}</div><h4>${o.x[0]}</h4><div class="note">Rozmiar: ${o.size}<br>Kolor: ${o.color}<br>Pozostało tego koloru: ${Math.max(0, stockForColor(o.x, o.color) - cartCountForVariant(o.i, o.color))} szt.</div><div class="note">Cena za sztukę: ${money(o.x[2])}</div><strong class="line-total">Razem za tę pozycję: ${money(o.x[2] * o.n)}</strong><div class="qty"><button type="button" data-cart-delta="-1" data-cart-index="${o.i}" data-cart-size="${encodeURIComponent(o.size)}" data-cart-color="${encodeURIComponent(o.color)}">−</button><input class="qty-input" type="number" min="1" max="${stockForColor(o.x, o.color)}" value="${o.n}" data-cart-quantity="true" data-cart-index="${o.i}" data-cart-size="${encodeURIComponent(o.size)}" data-cart-color="${encodeURIComponent(o.color)}"><button type="button" data-cart-delta="1" data-cart-index="${o.i}" data-cart-size="${encodeURIComponent(o.size)}" data-cart-color="${encodeURIComponent(o.color)}" ${cartCountForVariant(o.i, o.color) >= stockForColor(o.x, o.color) ? "disabled" : ""}>+</button></div></div></div>`,
+                  `<div class="row"><img src="${o.image}" alt="${o.color}"><div><div class="cat">${o.x[1]}</div><h4>${o.x[0]}</h4><div class="note">Rozmiar: ${o.size}<br>Kolor: ${o.color}<br>Pozostało tego koloru: ${Math.max(0, stockForColor(o.x, o.color) - cartCountForVariant(o.i, o.color))} szt.</div><div class="note">Cena za sztukę: ${money(o.x[2])}</div><strong class="line-total">Razem za tę pozycję: ${money(o.x[2] * o.n)}</strong><div class="qty"><button type="button" data-cart-delta="-1" data-cart-index="${o.i}" data-cart-size="${encodeURIComponent(o.size)}" data-cart-color="${encodeURIComponent(o.color)}">−</button><input class="qty-input" type="number" min="1" max="${stockForColor(o.x, o.color)}" value="${o.n}" data-cart-quantity="true" data-cart-index="${o.i}" data-cart-size="${encodeURIComponent(o.size)}" data-cart-color="${encodeURIComponent(o.color)}"><button type="button" data-cart-delta="1" data-cart-index="${o.i}" data-cart-size="${encodeURIComponent(o.size)}" data-cart-color="${encodeURIComponent(o.color)}" ${cartCountForVariant(o.i, o.color) >= stockForColor(o.x, o.color) ? "disabled" : ""}>+</button></div><button class="cart-remove" type="button" data-cart-remove="true" data-cart-index="${o.i}" data-cart-size="${encodeURIComponent(o.size)}" data-cart-color="${encodeURIComponent(o.color)}">Usuń</button></div></div>`,
               )
               .join("")
           : '<p class="note">Koszyk jest pusty.</p>';
@@ -1457,6 +1472,15 @@
           let n = cart.findIndex((item) => item.i === +i && item.size === size && item.color === color);
           if (n > -1) cart.splice(n, 1);
         }
+        save();
+      }
+      function removeCartItem(i, size, color) {
+        cart = cart.filter((item) => !(item.i === +i && item.size === size && item.color === color));
+        save();
+      }
+      function clearCart() {
+        if (!cart.length) return;
+        cart = [];
         save();
       }
       function setQuantity(i, size, color, value) {
@@ -1606,11 +1630,22 @@
         orderModal = $("orderModal"),
         orderClose = $("orderClose"),
         checkoutButton = $("checkoutBtn"),
+        clearCartButton = $("clearCartBtn"),
         lightboxModal = $("lightboxModal"),
         lightboxClose = $("lightboxClose"),
         lightboxPrev = $("lightboxPrev"),
         lightboxNext = $("lightboxNext");
       $("items").addEventListener("click", (event) => {
+        const removeButton = event.target.closest("[data-cart-remove]");
+        if (removeButton) {
+          event.preventDefault();
+          removeCartItem(
+            Number(removeButton.dataset.cartIndex),
+            decodeURIComponent(removeButton.dataset.cartSize),
+            decodeURIComponent(removeButton.dataset.cartColor),
+          );
+          return;
+        }
         const button = event.target.closest("[data-cart-delta]");
         if (!button) return;
         event.preventDefault();
@@ -1632,6 +1667,7 @@
           input.value,
         );
       });
+      clearCartButton.addEventListener("click", clearCart);
       function renderUploadLists() {
         const labels = [
           ["productImages1List", selectedUploadFiles1],
