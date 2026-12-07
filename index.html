@@ -1784,8 +1784,6 @@
           } else {
             $("loginStatus").textContent = "Zalogowano. Twój koszyk został wczytany.";
             loginModal.classList.remove("open");
-            customerAccountEmail.textContent = firebaseUser?.email || "Brak adresu e-mail";
-            customerAccountModal.classList.add("open");
           }
         } catch (error) {
           $("loginStatus").textContent =
@@ -1809,8 +1807,6 @@
           await window.wayneRegister(email, password, { firstName, lastName, phone });
           $("loginStatus").textContent = "Konto utworzone. Twój koszyk został zapisany.";
           loginModal.classList.remove("open");
-          customerAccountEmail.textContent = firebaseUser?.email || email;
-          customerAccountModal.classList.add("open");
           e.target.reset();
         } catch (error) {
           $("loginStatus").textContent =
