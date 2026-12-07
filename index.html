@@ -773,6 +773,9 @@
         <button class="cart" id="loginBtn" type="button">
           Zaloguj się
         </button>
+        <button class="cart" id="customerOrdersBtn" type="button" hidden>
+          Moje zamówienia
+        </button>
         <button class="cart logout" id="logoutBtn" hidden type="button">
           Wyloguj się
         </button>
@@ -1027,6 +1030,16 @@
         </div>
         <p class="note">Tutaj zobaczysz aktualny status swoich zamówień. Status zmienia właściciel sklepu.</p>
         <div id="customerOrders"><p class="note">Ładowanie zamówień…</p></div>
+      </div>
+    </div>
+    <div class="modal" id="customerAccountModal">
+      <div class="modalbox">
+        <div style="display: flex; justify-content: space-between; gap: 12px; align-items: center">
+          <h2>Moje konto</h2>
+          <button class="close" id="customerAccountClose" type="button">×</button>
+        </div>
+        <p class="note">Jesteś zalogowany na konto:</p>
+        <p id="customerAccountEmail" style="font-weight: 700; word-break: break-word"></p>
       </div>
     </div>
     <div class="modal" id="orderModal">
@@ -1535,6 +1548,7 @@
         loginButton.textContent = loggedIn
           ? (isOwnerUser() ? "Panel właściciela" : "Moje konto")
           : "Zaloguj się";
+        customerOrdersButton.hidden = !loggedIn || isOwnerUser();
         logoutButton.hidden = !loggedIn;
         if (loggedIn && isOwnerUser()) ownerPanel.classList.add("open");
         else ownerPanel.classList.remove("open");
@@ -1549,6 +1563,7 @@
         cartButton = $("cartBtn"),
         closeButton = $("close"),
         loginButton = $("loginBtn"),
+        customerOrdersButton = $("customerOrdersBtn"),
         logoutButton = $("logoutBtn"),
         ownerPanel = $("ownerPanel"),
         productModal = $("productModal"),
@@ -1558,6 +1573,9 @@
         loginModal = $("loginModal"),
         customerOrdersModal = $("customerOrdersModal"),
         customerOrdersClose = $("customerOrdersClose"),
+        customerAccountModal = $("customerAccountModal"),
+        customerAccountClose = $("customerAccountClose"),
+        customerAccountEmail = $("customerAccountEmail"),
         loginClose = $("loginClose"),
         orderModal = $("orderModal"),
         orderClose = $("orderClose"),
@@ -1656,17 +1674,21 @@
         if (event.key === "ArrowRight") moveLightboxImage(1);
       });
       loginButton.addEventListener("click", () => {
-        if (firebaseUser && !isOwnerUser()) {
-          renderCustomerOrders();
-          customerOrdersModal.classList.add("open");
-          return;
-        }
         if (firebaseUser && isOwnerUser()) {
           ownerPanel.scrollIntoView({ behavior: "smooth" });
           return;
         }
+        if (firebaseUser) {
+          customerAccountEmail.textContent = firebaseUser.email || "Brak adresu e-mail";
+          customerAccountModal.classList.add("open");
+          return;
+        }
         loginModal.classList.add("open");
         $("loginName").focus();
+      });
+      customerOrdersButton.addEventListener("click", () => {
+        renderCustomerOrders();
+        customerOrdersModal.classList.add("open");
       });
       loginClose.addEventListener("click", () =>
         loginModal.classList.remove("open"),
@@ -1677,6 +1699,10 @@
       customerOrdersClose.addEventListener("click", () => customerOrdersModal.classList.remove("open"));
       customerOrdersModal.addEventListener("click", (e) => {
         if (e.target === customerOrdersModal) customerOrdersModal.classList.remove("open");
+      });
+      customerAccountClose.addEventListener("click", () => customerAccountModal.classList.remove("open"));
+      customerAccountModal.addEventListener("click", (e) => {
+        if (e.target === customerAccountModal) customerAccountModal.classList.remove("open");
       });
       $("showRegister").addEventListener("click", () => {
         $("loginForm").hidden = true;
@@ -1758,8 +1784,8 @@
           } else {
             $("loginStatus").textContent = "Zalogowano. Twój koszyk został wczytany.";
             loginModal.classList.remove("open");
-            renderCustomerOrders();
-            customerOrdersModal.classList.add("open");
+            customerAccountEmail.textContent = firebaseUser?.email || "Brak adresu e-mail";
+            customerAccountModal.classList.add("open");
           }
         } catch (error) {
           $("loginStatus").textContent =
@@ -1783,8 +1809,8 @@
           await window.wayneRegister(email, password, { firstName, lastName, phone });
           $("loginStatus").textContent = "Konto utworzone. Twój koszyk został zapisany.";
           loginModal.classList.remove("open");
-          renderCustomerOrders();
-          customerOrdersModal.classList.add("open");
+          customerAccountEmail.textContent = firebaseUser?.email || email;
+          customerAccountModal.classList.add("open");
           e.target.reset();
         } catch (error) {
           $("loginStatus").textContent =
