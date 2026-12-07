@@ -836,7 +836,7 @@
           <option value="n">Nazwa: A–Z</option>
         </select>
       </div>
-      <div class="grid" id="products"></div>
+      <div class="grid" id="products"><div class="note" style="grid-column: 1 / -1; text-align: center; padding: 60px">Ładowanie katalogu i zdjęć…</div></div>
     </main>
     <section class="owner-panel" id="ownerPanel">
       <div class="eyebrow">Panel właściciela</div>
@@ -1114,6 +1114,32 @@
         } catch (error) {
           try { localStorage.removeItem(productCacheKey); } catch (ignored) {}
         }
+      }
+      let catalogRenderToken = 0;
+      function renderCatalogWhenReady(products) {
+        const token = ++catalogRenderToken;
+        const imageUrls = products
+          .map((product) => product?.[3]?.[0])
+          .filter((url) => typeof url === "string" && url);
+        if (!imageUrls.length) {
+          if (token === catalogRenderToken) render();
+          return Promise.resolve();
+        }
+        return Promise.all(imageUrls.map((url) => new Promise((resolve) => {
+          const image = new Image();
+          let finished = false;
+          const finish = () => {
+            if (finished) return;
+            finished = true;
+            resolve();
+          };
+          image.onload = finish;
+          image.onerror = finish;
+          image.src = url;
+          if (image.decode) image.decode().then(finish).catch(finish);
+        }))).then(() => {
+          if (token === catalogRenderToken) render();
+        });
       }
       function render() {
         let q = search.value.toLowerCase(),
@@ -2062,7 +2088,7 @@
       });
       P = readProductCache();
       updateOwnerUi();
-      render();
+      renderCatalogWhenReady(P);
     </script>
 
     <script type="module">
@@ -2367,7 +2393,7 @@
         };
         onValue(
           ref(database, "products"),
-          (snapshot) => {
+          async (snapshot) => {
             const data = snapshot.val() || {};
             P = Object.entries(data)
               .map(([key, product]) => ({ key, ...product }))
@@ -2415,7 +2441,7 @@
                 ];
               });
             writeProductCache(P);
-            render();
+            await renderCatalogWhenReady(P);
           },
           () => {
             $("productStatus").textContent =
