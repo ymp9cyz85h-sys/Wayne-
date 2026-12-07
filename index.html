@@ -603,6 +603,7 @@
         gap: 5px;
         font-size: 12px;
       }
+      .size-stock-grid label[hidden] { display: none; }
       .size-stock-grid label span { width: 24px; }
       .size-stock-grid input { min-width: 0; padding: 7px; }
       .old-price {
@@ -1385,6 +1386,7 @@
               if (input.checked && !stockEntry) fallbackUsed = true;
             }
           });
+          syncSizeStockFields(colorNumber);
         });
         $("productImages1").value = "";
         $("productImages2").value = "";
@@ -1410,6 +1412,8 @@
         selectedUploadFiles1 = [];
         selectedUploadFiles2 = [];
         $("productForm").reset();
+        syncSizeStockFields(1);
+        syncSizeStockFields(2);
         renderUploadLists();
         $("productSubmit").textContent = "Dodaj produkt";
         $("cancelEdit").hidden = true;
@@ -2199,6 +2203,21 @@
           })),
         };
       }
+      function syncSizeStockFields(colorNumber) {
+        document.querySelectorAll(`input[name="productSize${colorNumber}"]`).forEach((checkbox) => {
+          const stockInput = $(`productStock${colorNumber}${checkbox.value}`);
+          const stockLabel = stockInput?.closest("label");
+          if (!stockInput || !stockLabel) return;
+          stockLabel.hidden = !checkbox.checked;
+          if (!checkbox.checked) stockInput.value = "";
+        });
+      }
+      [1, 2].forEach((colorNumber) => {
+        document.querySelectorAll(`input[name="productSize${colorNumber}"]`).forEach((checkbox) => {
+          checkbox.addEventListener("change", () => syncSizeStockFields(colorNumber));
+        });
+        syncSizeStockFields(colorNumber);
+      });
       $("productForm").addEventListener("submit", async (e) => {
         e.preventDefault();
         const status = $("productStatus");
