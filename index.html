@@ -699,6 +699,21 @@
         padding-top: 10px;
       }
       .order-items p { margin: 5px 0; font-size: 13px; }
+      .customer-orders-box {
+        width: min(720px, 92vw);
+        max-width: 720px;
+        max-height: 88vh;
+        overflow: auto;
+      }
+      .customer-status {
+        display: inline-block;
+        border: 1px solid var(--o);
+        padding: 7px 10px;
+        color: var(--o);
+        font-size: 12px;
+        font-weight: 700;
+      }
+      .customer-order-card .order-head { align-items: center; }
       @media (max-width: 600px) {
         .owner-panel form {
           grid-template-columns: 1fr;
@@ -755,7 +770,7 @@
         ><a href="#kontakt">Kontakt</a>
       </nav>
       <div>
-        <button class="cart" id="loginBtn" onclick="openLogin();return false">
+        <button class="cart" id="loginBtn" type="button">
           Zaloguj się
         </button>
         <button class="cart logout" id="logoutBtn" hidden type="button">
@@ -1004,6 +1019,16 @@
         <p class="note" id="loginStatus"></p>
       </div>
     </div>
+    <div class="modal" id="customerOrdersModal">
+      <div class="modalbox customer-orders-box">
+        <div style="display: flex; justify-content: space-between; gap: 12px; align-items: center">
+          <h2>Moje zamówienia</h2>
+          <button class="close" id="customerOrdersClose" type="button">×</button>
+        </div>
+        <p class="note">Tutaj zobaczysz aktualny status swoich zamówień. Status zmienia właściciel sklepu.</p>
+        <div id="customerOrders"><p class="note">Ładowanie zamówień…</p></div>
+      </div>
+    </div>
     <div class="modal" id="orderModal">
       <div class="modalbox">
         <div style="display: flex; justify-content: space-between">
@@ -1030,6 +1055,7 @@
       let f = "Wszystkie",
         cart = [],
         orders = [],
+        customerOrders = [],
         editingProductKey = null,
         editingProductImages = null,
         selectedUploadFiles1 = [],
@@ -1097,6 +1123,24 @@
           const status = order.status || "Nowe";
           const canDelete = status === "Gotowe" || status === "Zakończone" || status === "Anulowane";
           return `<article class="order-card"><div class="order-head"><div><strong>Zamówienie #${escapeHtml(order.orderNumber || order.key)}</strong><span class="note">${escapeHtml(date)} · ${escapeHtml(order.customer?.name)}</span></div><div><select class="order-status" onchange="updateOrderStatus('${escapeHtml(order.key)}', this.value)"><option ${status === "Nowe" ? "selected" : ""}>Nowe</option><option ${status === "W realizacji" ? "selected" : ""}>W realizacji</option><option ${status === "Gotowe" ? "selected" : ""}>Gotowe</option><option ${status === "Wysłane" ? "selected" : ""}>Wysłane</option><option ${status === "Zakończone" ? "selected" : ""}>Zakończone</option><option ${status === "Anulowane" ? "selected" : ""}>Anulowane</option></select><button class="order-delete" type="button" onclick="deleteOrder('${escapeHtml(order.key)}')" ${canDelete ? "" : "disabled"}>Usuń</button></div></div><p class="note">${escapeHtml(order.customer?.email)} · ${escapeHtml(order.customer?.phone)}<br>${escapeHtml(order.customer?.address)}, ${escapeHtml(order.customer?.postal)} ${escapeHtml(order.customer?.city)}${order.customer?.note ? `<br>Uwagi: ${escapeHtml(order.customer.note)}` : ""}</p><div class="order-items">${items.map((item) => `<p><strong>${escapeHtml(item.category || "Unisex")}</strong> · ${escapeHtml(item.name)} · rozmiar: ${escapeHtml(item.size)} · kolor: ${escapeHtml(item.color)} × ${Number(item.quantity) || 0} — ${money(Number(item.unitPrice) * Number(item.quantity))}</p>`).join("")}<strong>Suma: ${money(Number(order.total) || 0)}</strong></div></article>`;
+        }).join("");
+      }
+      function renderCustomerOrders() {
+        const list = $("customerOrders");
+        if (!list) return;
+        if (!firebaseUser) {
+          list.innerHTML = '<p class="note">Zaloguj się, aby zobaczyć swoje zamówienia.</p>';
+          return;
+        }
+        if (!customerOrders.length) {
+          list.innerHTML = '<p class="note">Nie masz jeszcze żadnych zamówień.</p>';
+          return;
+        }
+        list.innerHTML = customerOrders.map((order) => {
+          const date = order.createdAt ? new Date(order.createdAt).toLocaleString("pl-PL") : "brak daty";
+          const items = Array.isArray(order.items) ? order.items : [];
+          const status = order.status || "Nowe";
+          return `<article class="order-card customer-order-card"><div class="order-head"><div><strong>Zamówienie #${escapeHtml(order.orderNumber || order.key)}</strong><span class="note">${escapeHtml(date)}</span></div><span class="customer-status">${escapeHtml(status)}</span></div><div class="order-items">${items.map((item) => `<p><strong>${escapeHtml(item.category || "Unisex")}</strong> · ${escapeHtml(item.name)} · rozmiar: ${escapeHtml(item.size)} · kolor: ${escapeHtml(item.color)} × ${Number(item.quantity) || 0}</p>`).join("")}<strong>Suma: ${money(Number(order.total) || 0)}</strong></div></article>`;
         }).join("");
       }
       async function updateOrderStatus(key, status) {
@@ -1512,6 +1556,8 @@
         productSubmit = $("productSubmit"),
         cancelEdit = $("cancelEdit"),
         loginModal = $("loginModal"),
+        customerOrdersModal = $("customerOrdersModal"),
+        customerOrdersClose = $("customerOrdersClose"),
         loginClose = $("loginClose"),
         orderModal = $("orderModal"),
         orderClose = $("orderClose"),
@@ -1610,6 +1656,15 @@
         if (event.key === "ArrowRight") moveLightboxImage(1);
       });
       loginButton.addEventListener("click", () => {
+        if (firebaseUser && !isOwnerUser()) {
+          renderCustomerOrders();
+          customerOrdersModal.classList.add("open");
+          return;
+        }
+        if (firebaseUser && isOwnerUser()) {
+          ownerPanel.scrollIntoView({ behavior: "smooth" });
+          return;
+        }
         loginModal.classList.add("open");
         $("loginName").focus();
       });
@@ -1618,6 +1673,10 @@
       );
       loginModal.addEventListener("click", (e) => {
         if (e.target === loginModal) loginModal.classList.remove("open");
+      });
+      customerOrdersClose.addEventListener("click", () => customerOrdersModal.classList.remove("open"));
+      customerOrdersModal.addEventListener("click", (e) => {
+        if (e.target === customerOrdersModal) customerOrdersModal.classList.remove("open");
       });
       $("showRegister").addEventListener("click", () => {
         $("loginForm").hidden = true;
@@ -1699,6 +1758,8 @@
           } else {
             $("loginStatus").textContent = "Zalogowano. Twój koszyk został wczytany.";
             loginModal.classList.remove("open");
+            renderCustomerOrders();
+            customerOrdersModal.classList.add("open");
           }
         } catch (error) {
           $("loginStatus").textContent =
@@ -1722,6 +1783,8 @@
           await window.wayneRegister(email, password, { firstName, lastName, phone });
           $("loginStatus").textContent = "Konto utworzone. Twój koszyk został zapisany.";
           loginModal.classList.remove("open");
+          renderCustomerOrders();
+          customerOrdersModal.classList.add("open");
           e.target.reset();
         } catch (error) {
           $("loginStatus").textContent =
@@ -1917,6 +1980,9 @@
         get,
         onValue,
         ref,
+        query,
+        orderByChild,
+        equalTo,
         push,
         remove,
         set,
@@ -1941,6 +2007,7 @@
         const database = getDatabase(app);
         let ordersListenerStarted = false;
         let ordersUnsubscribe = null;
+        let customerOrdersUnsubscribe = null;
         const listenToOrders = () => {
           if (ordersListenerStarted) return;
           ordersListenerStarted = true;
@@ -1955,6 +2022,23 @@
             },
             () => {
               $("adminOrders").innerHTML = '<p class="note">Nie udało się pobrać zamówień. Sprawdź reguły Firebase.</p>';
+            },
+          );
+        };
+        const listenToCustomerOrders = (user) => {
+          if (customerOrdersUnsubscribe) customerOrdersUnsubscribe();
+          customerOrdersUnsubscribe = onValue(
+            query(ref(database, "orders"), orderByChild("customer/email"), equalTo(user.email.toLowerCase())),
+            (snapshot) => {
+              const data = snapshot.val() || {};
+              customerOrders = Object.entries(data)
+                .map(([key, order]) => ({ key, ...order }))
+                .sort((a, b) => Number(b.createdAt || 0) - Number(a.createdAt || 0));
+              renderCustomerOrders();
+            },
+            () => {
+              customerOrders = [];
+              $("customerOrders").innerHTML = '<p class="note">Nie udało się pobrać zamówień. Spróbuj ponownie później.</p>';
             },
           );
         };
@@ -1974,6 +2058,13 @@
               ordersListenerStarted = false;
               orders = [];
               renderAdminOrders();
+            }
+            if (user && !isOwnerUser(user)) listenToCustomerOrders(user);
+            else {
+              if (customerOrdersUnsubscribe) customerOrdersUnsubscribe();
+              customerOrdersUnsubscribe = null;
+              customerOrders = [];
+              renderCustomerOrders();
             }
             await syncCartForUser(user);
             resolve(user);
