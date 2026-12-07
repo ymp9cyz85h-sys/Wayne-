@@ -1959,9 +1959,9 @@
         const items = Object.values(grouped);
         const total = items.reduce((sum, item) => sum + item.unitPrice * item.quantity, 0);
         const stockChanges = Object.values(items.reduce((changes, item) => {
-          const key = `${item.productKey}|${item.color}`;
-          changes[key] = changes[key] || { key: item.productKey, color: item.color, quantity: 0 };
-          changes[key].quantity += item.quantity;
+          const key = item.productKey;
+          changes[key] = changes[key] || { key: item.productKey, colorChanges: {} };
+          changes[key].colorChanges[item.color] = (changes[key].colorChanges[item.color] || 0) + item.quantity;
           return changes;
         }, {}));
         if (!items.length) {
@@ -2351,7 +2351,10 @@
           const orderRef = push(ref(database, "orders"));
           const applied = [];
           try {
-            for (const change of order.stockChanges || []) {
+            await Promise.all((order.stockChanges || []).map(async (change) => {
+              const colorChanges = change.colorChanges || {
+                [change.color]: change.quantity,
+              };
               const result = await runTransaction(ref(database, `products/${change.key}`), (product) => {
                 if (!product) return;
                 const colors = Array.isArray(product.colors) && product.colors.length ? product.colors : ["Jeden kolor"];
@@ -2364,9 +2367,13 @@
                       color,
                       stock: index === 0 ? (Number.isInteger(Number(product.stock)) ? Number(product.stock) : 99) : 0,
                     }));
-                const entry = colorStock.find((item) => item.color === change.color);
-                if (!entry || entry.stock < change.quantity) return;
-                entry.stock -= change.quantity;
+                for (const [color, quantity] of Object.entries(colorChanges)) {
+                  const entry = colorStock.find((item) => item.color === color);
+                  if (!entry || entry.stock < Number(quantity)) return;
+                }
+                for (const [color, quantity] of Object.entries(colorChanges)) {
+                  colorStock.find((item) => item.color === color).stock -= Number(quantity);
+                }
                 return {
                   ...product,
                   colorStock,
@@ -2374,8 +2381,9 @@
                 };
               });
               if (!result.committed) throw new Error("Nie ma wystarczającej liczby sztuk w magazynie.");
-              applied.push(change);
-            }
+              for (const [color, quantity] of Object.entries(colorChanges))
+                applied.push({ key: change.key, color, quantity: Number(quantity) });
+            }));
             const sequenceResult = await runTransaction(ref(database, "orderSequence"), (current) => Number(current || 0) + 1);
             if (!sequenceResult.committed)
               throw new Error("Nie udało się nadać numeru zamówienia. Spróbuj ponownie.");
