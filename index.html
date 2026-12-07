@@ -859,6 +859,7 @@
           <option>Męskie</option>
           <option>Unisex</option>
         </select>
+        <input id="productCategoryName" placeholder="Kategoria produktu, np. Bluzy" />
         <input
           id="productPrice"
           type="text"
@@ -1142,12 +1143,12 @@
         });
       }
       function render() {
-        let q = search.value.toLowerCase(),
+          let q = search.value.toLowerCase(),
           s = sort.value,
           a = P.filter(
             (x) =>
               (f === "Wszystkie" || x[1] === f) &&
-              x[0].toLowerCase().includes(q),
+              [x[0], x[1], x[12]].some((value) => String(value || "").toLowerCase().includes(q)),
           );
         if (s === "a") a.sort((x, y) => x[2] - y[2]);
         if (s === "z") a.sort((x, y) => y[2] - x[2]);
@@ -1157,7 +1158,7 @@
           a
             .map(
               (x, i) =>
-                `<article class="card" onclick="openProduct(${P.indexOf(x)})"><div class="photo"><img loading="lazy" decoding="async" src="${x[3][0]}" alt="${x[0]}"></div>${x[4] ? `<div class="badge">${x[4]}</div>` : ""}<div class="body"><div class="cat">${x[1]}</div><h3>${x[0]}</h3><div class="price">${money(x[2])}</div>${x[9] < 1 ? `<div class="sold-out">Wyprzedane</div>` : `<div class="note">Dostępne: ${x[9]} szt.</div><button class="add" onclick="event.stopPropagation();openProduct(${P.indexOf(x)})">Wybierz rozmiar i kolor</button>`}</div></article>`,
+                `<article class="card" onclick="openProduct(${P.indexOf(x)})"><div class="photo"><img loading="lazy" decoding="async" src="${x[3][0]}" alt="${x[0]}"></div>${x[4] ? `<div class="badge">${x[4]}</div>` : ""}<div class="body"><div class="cat">${x[1]}${x[12] ? ` · ${x[12]}` : ""}</div><h3>${x[0]}</h3><div class="price">${money(x[2])}</div>${x[9] < 1 ? `<div class="sold-out">Wyprzedane</div>` : `<div class="note">Dostępne: ${x[9]} szt.</div><button class="add" onclick="event.stopPropagation();openProduct(${P.indexOf(x)})">Wybierz rozmiar i kolor</button>`}</div></article>`,
             )
             .join("") ||
           '<div style="grid-column:1/-1;text-align:center;padding:60px">Nie znaleziono produktów.</div>';
@@ -1174,7 +1175,7 @@
         list.innerHTML = P.length
           ? P.map(
               (x, i) =>
-                `<div class="admin-product-row"><img src="${x[3][0]}" alt=""><div><strong>${x[0]}</strong><span class="note">${x[1]} · ${money(x[2])} · Dostępne: ${x[9]} szt.</span></div><button class="admin-edit" type="button" onclick="startEditProduct(${i})">Edytuj</button><button class="admin-delete" type="button" onclick="deleteProduct(${i})">Usuń</button></div>`,
+                `<div class="admin-product-row"><img src="${x[3][0]}" alt=""><div><strong>${x[0]}</strong><span class="note">${x[1]}${x[12] ? ` · ${x[12]}` : ""} · ${money(x[2])} · Dostępne: ${x[9]} szt.</span></div><button class="admin-edit" type="button" onclick="startEditProduct(${i})">Edytuj</button><button class="admin-delete" type="button" onclick="deleteProduct(${i})">Usuń</button></div>`,
             ).join("")
           : '<p class="note">Brak produktów w Firebase.</p>';
       }
@@ -1247,6 +1248,7 @@
         editingProductKey = x[8];
         $("productName").value = x[0];
         $("productCategory").value = x[1];
+        $("productCategoryName").value = x[12] || "";
         $("productPrice").value = x[2];
         $("productColor1").value = x[6]?.[0] || "";
         $("productColor2").value = x[6]?.[1] || "";
@@ -2059,6 +2061,7 @@
           const product = {
             name,
             category: $("productCategory").value,
+            categoryName: $("productCategoryName").value.trim(),
             price,
             stock: totalColorStock(colorStock),
             colorStock,
@@ -2279,6 +2282,7 @@
           await set(productRef, {
             name: product.name,
             category: product.category,
+            categoryName: product.categoryName || "",
             price: product.price,
             stock: product.stock,
             colorStock: product.colorStock,
@@ -2295,6 +2299,7 @@
           await update(ref(database, `products/${key}`), {
             name: product.name,
             category: product.category,
+            categoryName: product.categoryName || "",
             price: product.price,
             stock: product.stock,
             colorStock: product.colorStock,
@@ -2438,6 +2443,7 @@
                   totalStock,
                   savedColorStock,
                   Array.isArray(product.sizeByColor) ? product.sizeByColor : [],
+                  product.categoryName || "",
                 ];
               });
             writeProductCache(P);
