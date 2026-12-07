@@ -833,19 +833,19 @@
           placeholder="Cena w zł, np. 249,99"
           required
         />
-        <div class="size-picks" style="grid-column: 1 / -1">
-          <strong>Wybierz dostępne rozmiary</strong>
-          <label><input type="checkbox" name="productSize" value="XS" /> XS</label>
-          <label><input type="checkbox" name="productSize" value="S" /> S</label>
-          <label><input type="checkbox" name="productSize" value="M" /> M</label>
-          <label><input type="checkbox" name="productSize" value="L" /> L</label>
-          <label><input type="checkbox" name="productSize" value="XL" /> XL</label>
-          <label><input type="checkbox" name="productSize" value="XXL" /> XXL</label>
-        </div>
         <div class="color-columns">
           <div class="color-box">
             <h3>Kolor 1</h3>
             <input id="productColor1" placeholder="Nazwa koloru, np. Czarny" required />
+            <div class="size-picks">
+              <strong>Rozmiary tego koloru</strong>
+              <label><input type="checkbox" name="productSize1" value="XS" /> XS</label>
+              <label><input type="checkbox" name="productSize1" value="S" /> S</label>
+              <label><input type="checkbox" name="productSize1" value="M" /> M</label>
+              <label><input type="checkbox" name="productSize1" value="L" /> L</label>
+              <label><input type="checkbox" name="productSize1" value="XL" /> XL</label>
+              <label><input type="checkbox" name="productSize1" value="XXL" /> XXL</label>
+            </div>
             <input id="productStock1" type="number" min="0" step="1" placeholder="Liczba sztuk" required />
             <label class="upload-label" for="productImages1">Zdjęcia tego koloru (maks. 5 MB na zdjęcie)</label>
             <input id="productImages1" type="file" accept="image/*" multiple />
@@ -854,6 +854,15 @@
           <div class="color-box">
             <h3>Kolor 2 <span class="note">(opcjonalnie)</span></h3>
             <input id="productColor2" placeholder="Nazwa koloru, np. Beżowy" />
+            <div class="size-picks">
+              <strong>Rozmiary tego koloru</strong>
+              <label><input type="checkbox" name="productSize2" value="XS" /> XS</label>
+              <label><input type="checkbox" name="productSize2" value="S" /> S</label>
+              <label><input type="checkbox" name="productSize2" value="M" /> M</label>
+              <label><input type="checkbox" name="productSize2" value="L" /> L</label>
+              <label><input type="checkbox" name="productSize2" value="XL" /> XL</label>
+              <label><input type="checkbox" name="productSize2" value="XXL" /> XXL</label>
+            </div>
             <input id="productStock2" type="number" min="0" step="1" placeholder="Liczba sztuk" />
             <label class="upload-label" for="productImages2">Zdjęcia tego koloru (maks. 5 MB na zdjęcie)</label>
             <input id="productImages2" type="file" accept="image/*" multiple />
@@ -1116,8 +1125,14 @@
         $("productStock1").value = stockForColor(x, x[6]?.[0] || "");
         $("productStock2").value = x[6]?.[1] ? stockForColor(x, x[6][1]) : "";
         $("productBadge").value = x[4] || "";
-        document.querySelectorAll('input[name="productSize"]').forEach((input) => {
-          input.checked = Boolean(x[5]?.includes(input.value));
+        const savedSizes = Array.isArray(x[11]) ? x[11] : [];
+        [1, 2].forEach((colorNumber) => {
+          const color = x[6]?.[colorNumber - 1] || "";
+          const entry = savedSizes.find((item) => item.color === color);
+          const sizes = entry?.sizes?.length ? entry.sizes : (x[5] || []);
+          document.querySelectorAll(`input[name="productSize${colorNumber}"]`).forEach((input) => {
+            input.checked = Boolean(sizes.includes(input.value));
+          });
         });
         $("productImages1").value = "";
         $("productImages2").value = "";
@@ -1175,10 +1190,8 @@
       function renderProductDetail() {
         const x = P[selectedProductIndex];
         if (!x) return;
-        const sizes = x[5] && x[5].length
-          ? x[5]
-          : ["XS", "S", "M", "L", "XL", "XXL"];
         const colors = x[6] && x[6].length ? x[6] : ["Jeden kolor"];
+        const sizes = sizesForColor(x, colors[selectedColorIndex]);
         const colorImages = colorGallery(x);
         const images = colorImages[selectedColorIndex]?.images?.length
           ? colorImages[selectedColorIndex].images
@@ -1254,6 +1267,12 @@
         const image = productImageForColor(product, color);
         add(selectedProductIndex, size, color, image);
         $("productModal").classList.remove("open");
+      }
+      function sizesForColor(product, color) {
+        const saved = Array.isArray(product?.[11]) ? product[11] : [];
+        const entry = saved.find((item) => item && item.color === color);
+        if (Array.isArray(entry?.sizes) && entry.sizes.length) return entry.sizes;
+        return product?.[5]?.length ? product[5] : ["XS", "S", "M", "L", "XL", "XXL"];
       }
       function colorGallery(product) {
         const value = product?.[7];
@@ -1830,12 +1849,18 @@
             { color: color1, stock: stock1 },
             ...(color2 ? [{ color: color2, stock: stock2 }] : []),
           ];
-          const sizes = Array.from(
-            document.querySelectorAll('input[name="productSize"]:checked'),
-          ).map((input) => input.value);
+          const sizes1 = Array.from(document.querySelectorAll('input[name="productSize1"]:checked')).map((input) => input.value);
+          const sizes2 = Array.from(document.querySelectorAll('input[name="productSize2"]:checked')).map((input) => input.value);
           const colors = colorImages.map((entry) => entry.color).filter(Boolean);
-          if (!sizes.length || !colors.length)
-            throw new Error("Dodaj przynajmniej jeden rozmiar i jeden kolor.");
+          if (!sizes1.length || !colors.length)
+            throw new Error("Wybierz przynajmniej jeden rozmiar dla koloru 1 i dodaj kolor.");
+          if (color2 && !sizes2.length)
+            throw new Error("Wybierz przynajmniej jeden rozmiar dla koloru 2.");
+          const sizes = [...new Set([...sizes1, ...sizes2])];
+          const sizeByColor = [
+            { color: color1, sizes: sizes1 },
+            ...(color2 ? [{ color: color2, sizes: sizes2 }] : []),
+          ];
           await window.wayneFirebaseReady;
           if (!window.wayneSaveProduct)
             throw new Error("Firebase nie jest gotowy.");
@@ -1849,6 +1874,7 @@
             sizes,
             colors,
             colorImages,
+            sizeByColor,
             badge: $("productBadge").value.trim(),
           };
           if (editingProductKey) {
@@ -2039,6 +2065,7 @@
             sizes: product.sizes,
             colors: product.colors,
             colorImages: product.colorImages,
+            sizeByColor: product.sizeByColor,
             badge: product.badge || "",
             createdAt: Date.now(),
           });
@@ -2054,6 +2081,7 @@
             sizes: product.sizes,
             colors: product.colors,
             colorImages: product.colorImages,
+            sizeByColor: product.sizeByColor,
             badge: product.badge || "",
             updatedAt: Date.now(),
           });
@@ -2188,6 +2216,7 @@
                   product.key,
                   totalStock,
                   savedColorStock,
+                  Array.isArray(product.sizeByColor) ? product.sizeByColor : [],
                 ];
               });
             render();
