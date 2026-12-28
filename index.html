@@ -13,6 +13,7 @@
       window.va = window.va || function () { (window.vaq = window.vaq || []).push(arguments); };
     </script>
     <script defer src="/_vercel/insights/script.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@emailjs/browser@4/dist/email.min.js"></script>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
@@ -2428,6 +2429,9 @@
         const app = initializeApp(firebaseConfig);
         const auth = getAuth(app);
         const database = getDatabase(app);
+        if (window.emailjs) {
+          window.emailjs.init({ publicKey: "5nAZVF8UyYD_8hQGv" });
+        }
         let ordersListenerStarted = false;
         let ordersUnsubscribe = null;
         let customerOrdersUnsubscribe = null;
@@ -2725,8 +2729,25 @@
                   html: `<p>Dziękujemy za zamówienie <strong>${orderNumber}</strong>.</p><p>Wybrany sposób dostawy: <strong>${order.customer.delivery || "Nie wybrano"}</strong>.</p><p>Wartość zamówienia: <strong>${Number(order.total || 0).toFixed(2)} zł</strong>.</p><p>Skontaktujemy się z Tobą w sprawie dalszej realizacji.</p>`,
                 },
               });
+              if (!window.emailjs) throw new Error("SDK EmailJS nie jest dostępne.");
+              await window.emailjs.send("service_vwnggce", "template_knp83xj", {
+                to_email: order.customer.email,
+                order_number: orderNumber,
+                order_id: orderNumber,
+                customer_name: order.customer.name || "Klient",
+                delivery: order.customer.delivery || "Nie wybrano",
+                orders: (order.items || []).map((item) => ({
+                  name: `${item.name} — ${item.category || "Unisex"}, ${item.size || "bez rozmiaru"}, ${item.color || "bez koloru"}`,
+                  units: item.quantity,
+                  price: Number(item.unitPrice || 0).toFixed(2),
+                })),
+                "cost.shipping": "0.00",
+                "cost.tax": "0.00",
+                "cost.total": Number(order.total || 0).toFixed(2),
+                order_total: `${Number(order.total || 0).toFixed(2)} zł`,
+              });
             } catch (error) {
-              console.warn("Potwierdzenie e-mail oczekuje na konfigurację Firebase Email Trigger.", error);
+              console.warn("Nie udało się wysłać potwierdzenia EmailJS; zamówienie zostało zapisane.", error);
             }
           return orderNumber;
         } catch (error) {
