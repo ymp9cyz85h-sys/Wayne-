@@ -2722,14 +2722,6 @@
               createdAt: Date.now(),
             });
             try {
-              await set(push(ref(database, "mail")), {
-                to: order.customer.email,
-                message: {
-                  subject: `Potwierdzenie zamówienia ${orderNumber} — WAYNE`,
-                  html: `<p>Dziękujemy za zamówienie <strong>${orderNumber}</strong>.</p><p>Wybrany sposób dostawy: <strong>${order.customer.delivery || "Nie wybrano"}</strong>.</p><p>Wartość zamówienia: <strong>${Number(order.total || 0).toFixed(2)} zł</strong>.</p><p>Skontaktujemy się z Tobą w sprawie dalszej realizacji.</p>`,
-                },
-              });
-              if (!window.emailjs) throw new Error("SDK EmailJS nie jest dostępne.");
               await window.emailjs.send("service_vwnggce", "template_knp83xj", {
                 to_email: order.customer.email,
                 order_number: orderNumber,
@@ -2748,6 +2740,17 @@
               });
             } catch (error) {
               console.warn("Nie udało się wysłać potwierdzenia EmailJS; zamówienie zostało zapisane.", error);
+            }
+            try {
+              await set(push(ref(database, "mail")), {
+                to: order.customer.email,
+                message: {
+                  subject: `Potwierdzenie zamówienia ${orderNumber} — WAYNE`,
+                  html: `<p>Dziękujemy za zamówienie <strong>${orderNumber}</strong>.</p><p>Wybrany sposób dostawy: <strong>${order.customer.delivery || "Nie wybrano"}</strong>.</p><p>Wartość zamówienia: <strong>${Number(order.total || 0).toFixed(2)} zł</strong>.</p><p>Skontaktujemy się z Tobą w sprawie dalszej realizacji.</p>`,
+                },
+              });
+            } catch (error) {
+              console.warn("Nie udało się zapisać pomocniczej kolejki Firebase mail.", error);
             }
           return orderNumber;
         } catch (error) {
