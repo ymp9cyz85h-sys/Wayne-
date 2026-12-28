@@ -710,6 +710,11 @@
         margin-top: 28px;
         padding-top: 22px;
       }
+      .stats-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+      .stat-card { border: 1px solid var(--l); padding: 18px; background: #ffffff66; }
+      .stat-card span { display: block; color: var(--m); font-size: 12px; margin-bottom: 8px; }
+      .stat-card strong { font-size: 22px; }
+      @media (max-width: 600px) { .stats-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
       .admin-access[hidden],
       .admin-access-content[hidden],
       .owner-section-content[hidden] {
@@ -1019,6 +1024,15 @@
           <div id="adminProducts"><p class="note">Ładowanie produktów z Firebase…</p></div>
         </div>
       </div>
+      <div class="admin-stats owner-section">
+        <div class="owner-section-header">
+          <div class="eyebrow">Statystyki sklepu</div>
+          <button class="admin-edit" type="button" data-toggle-section="statsSectionContent">Pokaż</button>
+        </div>
+        <div class="owner-section-content" id="statsSectionContent" hidden>
+          <div class="stats-grid" id="adminStats"><p class="note">Ładowanie statystyk…</p></div>
+        </div>
+      </div>
       <div class="admin-orders owner-section">
         <div class="owner-section-header">
           <div class="eyebrow">Sprzedaż</div>
@@ -1094,6 +1108,7 @@
             required
           /><button class="cta" type="submit">Zaloguj się</button>
         </form>
+        <button class="admin-edit" id="forgotPassword" type="button">Nie pamiętam hasła</button>
         <button class="admin-edit" id="showRegister" type="button">Rejestracja</button>
         <form id="registerForm" hidden>
           <input id="registerFirstName" placeholder="Imię" required />
@@ -1154,6 +1169,12 @@
           <input id="orderAddress" placeholder="Ulica i numer domu/mieszkania" required />
           <input id="orderPostal" placeholder="Kod pocztowy" required />
           <input id="orderCity" placeholder="Miasto" required />
+          <label class="choice-title" for="orderDelivery">Sposób dostawy</label>
+          <select id="orderDelivery" required>
+            <option value="Kurier">Kurier</option>
+            <option value="Paczkomat">Paczkomat</option>
+            <option value="Odbiór osobisty">Odbiór osobisty</option>
+          </select>
           <textarea id="orderNote" placeholder="Uwagi do zamówienia (opcjonalnie)" rows="3"></textarea>
           <button class="cta" type="submit">Zapisz i złóż zamówienie</button>
         </form>
@@ -1285,7 +1306,25 @@
           '"': "&quot;",
         }[character]));
       }
+      function renderAdminStats() {
+        const box = $("adminStats");
+        if (!box) return;
+        const valid = orders.filter((order) => order.status !== "Anulowane");
+        const revenue = valid.reduce((sum, order) => sum + (Number(order.total) || 0), 0);
+        const units = valid.reduce((sum, order) => sum + (order.items || []).reduce((n, item) => n + (Number(item.quantity) || 0), 0), 0);
+        const completed = orders.filter((order) => ["Gotowe", "Zakończone"].includes(order.status)).length;
+        const average = valid.length ? revenue / valid.length : 0;
+        box.innerHTML = [
+          ["Wszystkie zamówienia", orders.length],
+          ["Aktywne zamówienia", valid.length],
+          ["Zakończone", completed],
+          ["Sprzedane sztuki", units],
+          ["Wartość sprzedaży", money(revenue)],
+          ["Średnia wartość", money(average)],
+        ].map(([label, value]) => `<div class="stat-card"><span>${escapeHtml(label)}</span><strong>${escapeHtml(value)}</strong></div>`).join("");
+      }
       function renderAdminOrders() {
+        renderAdminStats();
         const list = $("adminOrders");
         if (!list) return;
         if (!orders.length) {
@@ -1299,7 +1338,7 @@
           const items = Array.isArray(order.items) ? order.items : [];
           const status = order.status || "Nowe";
           const canDelete = status === "Gotowe" || status === "Zakończone" || status === "Anulowane";
-          return `<article class="order-card"><div class="order-head"><div><strong>Zamówienie #${escapeHtml(order.orderNumber || order.key)}</strong><span class="note">${escapeHtml(date)} · ${escapeHtml(order.customer?.name)}</span></div><div><select class="order-status" onchange="updateOrderStatus('${escapeHtml(order.key)}', this.value)"><option ${status === "Nowe" ? "selected" : ""}>Nowe</option><option ${status === "W realizacji" ? "selected" : ""}>W realizacji</option><option ${status === "Gotowe" ? "selected" : ""}>Gotowe</option><option ${status === "Wysłane" ? "selected" : ""}>Wysłane</option><option ${status === "Zakończone" ? "selected" : ""}>Zakończone</option><option ${status === "Anulowane" ? "selected" : ""}>Anulowane</option></select><button class="order-delete" type="button" onclick="deleteOrder('${escapeHtml(order.key)}')" ${canDelete ? "" : "disabled"}>Usuń</button></div></div><p class="note">${escapeHtml(order.customer?.email)} · ${escapeHtml(order.customer?.phone)}<br>${escapeHtml(order.customer?.address)}, ${escapeHtml(order.customer?.postal)} ${escapeHtml(order.customer?.city)}${order.customer?.note ? `<br>Uwagi: ${escapeHtml(order.customer.note)}` : ""}</p><div class="order-items">${items.map((item) => `<p><strong>${escapeHtml(item.category || "Unisex")}</strong> · ${escapeHtml(item.name)} · rozmiar: ${escapeHtml(item.size)} · kolor: ${escapeHtml(item.color)} × ${Number(item.quantity) || 0} — ${money(Number(item.unitPrice) * Number(item.quantity))}</p>`).join("")}<strong>Suma: ${money(Number(order.total) || 0)}</strong></div></article>`;
+          return `<article class="order-card"><div class="order-head"><div><strong>Zamówienie #${escapeHtml(order.orderNumber || order.key)}</strong><span class="note">${escapeHtml(date)} · ${escapeHtml(order.customer?.name)}</span></div><div><select class="order-status" onchange="updateOrderStatus('${escapeHtml(order.key)}', this.value)"><option ${status === "Nowe" ? "selected" : ""}>Nowe</option><option ${status === "W realizacji" ? "selected" : ""}>W realizacji</option><option ${status === "Gotowe" ? "selected" : ""}>Gotowe</option><option ${status === "Wysłane" ? "selected" : ""}>Wysłane</option><option ${status === "Zakończone" ? "selected" : ""}>Zakończone</option><option ${status === "Anulowane" ? "selected" : ""}>Anulowane</option></select><button class="order-delete" type="button" onclick="deleteOrder('${escapeHtml(order.key)}')" ${canDelete ? "" : "disabled"}>Usuń</button></div></div><p class="note">${escapeHtml(order.customer?.email)} · ${escapeHtml(order.customer?.phone)}<br>${escapeHtml(order.customer?.address)}, ${escapeHtml(order.customer?.postal)} ${escapeHtml(order.customer?.city)}<br>Dostawa: ${escapeHtml(order.customer?.delivery || "Nie wybrano")}${order.customer?.note ? `<br>Uwagi: ${escapeHtml(order.customer.note)}` : ""}</p><div class="order-items">${items.map((item) => `<p><strong>${escapeHtml(item.category || "Unisex")}</strong> · ${escapeHtml(item.name)} · rozmiar: ${escapeHtml(item.size)} · kolor: ${escapeHtml(item.color)} × ${Number(item.quantity) || 0} — ${money(Number(item.unitPrice) * Number(item.quantity))}</p>`).join("")}<strong>Suma: ${money(Number(order.total) || 0)}</strong></div></article>`;
         }).join("");
       }
       function renderCustomerOrders() {
@@ -1318,7 +1357,7 @@
           const items = Array.isArray(order.items) ? order.items : [];
           const status = order.status === "Nowe" ? "Zamówienie przyjęte" : (order.status || "Zamówienie przyjęte");
           const canCancel = !["Anulowane", "Wysłane", "Zakończone", "Gotowe"].includes(order.status);
-          return `<article class="order-card customer-order-card"><div class="order-head"><div><strong>Zamówienie #${escapeHtml(order.orderNumber || order.key)}</strong><span class="note">${escapeHtml(date)}</span></div><span class="customer-status">${escapeHtml(status)}</span></div><div class="order-items">${items.map((item) => `<p><strong>${escapeHtml(item.category || "Unisex")}</strong> · ${escapeHtml(item.name)} · rozmiar: ${escapeHtml(item.size)} · kolor: ${escapeHtml(item.color)} × ${Number(item.quantity) || 0}</p>`).join("")}<strong>Suma: ${money(Number(order.total) || 0)}</strong></div>${canCancel ? `<button class="order-delete customer-cancel" type="button" onclick="cancelCustomerOrder('${escapeHtml(order.key)}')">Anuluj zamówienie</button>` : ""}</article>`;
+          return `<article class="order-card customer-order-card"><div class="order-head"><div><strong>Zamówienie #${escapeHtml(order.orderNumber || order.key)}</strong><span class="note">${escapeHtml(date)}</span></div><span class="customer-status">${escapeHtml(status)}</span></div><p class="note">Dostawa: ${escapeHtml(order.customer?.delivery || "Nie wybrano")}</p><div class="order-items">${items.map((item) => `<p><strong>${escapeHtml(item.category || "Unisex")}</strong> · ${escapeHtml(item.name)} · rozmiar: ${escapeHtml(item.size)} · kolor: ${escapeHtml(item.color)} × ${Number(item.quantity) || 0}</p>`).join("")}<strong>Suma: ${money(Number(order.total) || 0)}</strong></div>${canCancel ? `<button class="order-delete customer-cancel" type="button" onclick="cancelCustomerOrder('${escapeHtml(order.key)}')">Anuluj zamówienie</button>` : ""}</article>`;
         }).join("");
       }
       async function cancelCustomerOrder(key) {
@@ -1993,6 +2032,22 @@
       customerAccountModal.addEventListener("click", (e) => {
         if (e.target === customerAccountModal) customerAccountModal.classList.remove("open");
       });
+      $("forgotPassword").addEventListener("click", async () => {
+        const email = $("loginName").value.trim();
+        if (!email) {
+          $("loginStatus").textContent = "Najpierw wpisz swój e-mail.";
+          $("loginName").focus();
+          return;
+        }
+        $("loginStatus").textContent = "Wysyłanie linku do resetu hasła…";
+        try {
+          await window.wayneAuthReady;
+          await window.wayneResetPassword(email);
+          $("loginStatus").textContent = "Link do ustawienia nowego hasła został wysłany na e-mail.";
+        } catch (error) {
+          $("loginStatus").textContent = error.message || "Nie udało się wysłać linku resetującego.";
+        }
+      });
       $("showRegister").addEventListener("click", () => {
         $("loginForm").hidden = true;
         $("showRegister").hidden = true;
@@ -2094,7 +2149,7 @@
         try {
           await window.wayneAuthReady;
           await window.wayneRegister(email, password, { firstName, lastName, phone });
-          $("loginStatus").textContent = "Konto utworzone. Twój koszyk został zapisany.";
+          $("loginStatus").textContent = "Konto utworzone. Wysłaliśmy link do potwierdzenia adresu e-mail.";
           loginModal.classList.remove("open");
           e.target.reset();
         } catch (error) {
@@ -2156,6 +2211,7 @@
           address: $("orderAddress").value.trim(),
           postal: $("orderPostal").value.trim(),
           city: $("orderCity").value.trim(),
+          delivery: $("orderDelivery").value,
           note: $("orderNote").value.trim(),
         };
         try {
@@ -2165,7 +2221,7 @@
           cart = [];
           save();
           event.target.reset();
-          status.textContent = `Zamówienie ${orderNumber} zapisane. Skontaktujemy się z Tobą w sprawie płatności i wysyłki.`;
+          status.textContent = `Zamówienie ${orderNumber} zapisane. Potwierdzenie zostało przygotowane dla ${customer.email}.`;
         } catch (error) {
           console.error("Błąd składania zamówienia:", error);
           status.textContent = error.message || "Nie udało się zapisać zamówienia. Spróbuj ponownie.";
@@ -2338,6 +2394,8 @@
         onAuthStateChanged,
         createUserWithEmailAndPassword,
         signInWithEmailAndPassword,
+        sendPasswordResetEmail,
+        sendEmailVerification,
         signOut,
       } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-auth.js";
       import {
@@ -2437,8 +2495,15 @@
         });
         window.wayneLogin = (email, password) =>
           signInWithEmailAndPassword(auth, email, password);
+        window.wayneResetPassword = (email) =>
+          sendPasswordResetEmail(auth, email);
         window.wayneRegister = async (email, password, profile) => {
           const credential = await createUserWithEmailAndPassword(auth, email, password);
+          try {
+            await sendEmailVerification(credential.user);
+          } catch (error) {
+            console.warn("Nie udało się wysłać weryfikacji e-mail.", error);
+          }
           await set(ref(database, `users/${credential.user.uid}`), {
             firstName: profile.firstName,
             lastName: profile.lastName,
@@ -2652,6 +2717,17 @@
               status: "Nowe",
               createdAt: Date.now(),
             });
+            try {
+              await set(push(ref(database, "mail")), {
+                to: order.customer.email,
+                message: {
+                  subject: `Potwierdzenie zamówienia ${orderNumber} — WAYNE`,
+                  html: `<p>Dziękujemy za zamówienie <strong>${orderNumber}</strong>.</p><p>Wybrany sposób dostawy: <strong>${order.customer.delivery || "Nie wybrano"}</strong>.</p><p>Wartość zamówienia: <strong>${Number(order.total || 0).toFixed(2)} zł</strong>.</p><p>Skontaktujemy się z Tobą w sprawie dalszej realizacji.</p>`,
+                },
+              });
+            } catch (error) {
+              console.warn("Potwierdzenie e-mail oczekuje na konfigurację Firebase Email Trigger.", error);
+            }
           return orderNumber;
         } catch (error) {
             await remove(orderRef);
